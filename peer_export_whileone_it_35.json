@@ -1,0 +1,100 @@
+{
+  "generated_at": "2026-12-14 14:44:50 IST",
+  "system": {
+    "hostname": "Whileone-IT-35",
+    "manufacturer": "LENOVO",
+    "model": "82VG",
+    "processor": "AMD Ryzen 3 7320U with Radeon Graphics",
+    "compiler": "gcc (Ubuntu 11.4.0-1ubuntu1~22.04.3) 11.4.0",
+    "cores_threads": "4 / 8",
+    "benchmark_cores": 2,
+    "pinned_cpus": "0-1",
+    "windows_ram": "5.74 GB",
+    "wsl_ram": "2.71 GB",
+    "ram_make": "Samsung",
+    "ram_details": "8 GB (2x 4 GB) Samsung LPDDR5 @ 5500 MT/s (K3KL8L80CM-MGCT)",
+    "os_version": "Ubuntu 22.04.5 LTS | Microsoft Windows 11 Home Single Language (10.0.26300)",
+    "windows_os": "Microsoft Windows 11 Home Single Language",
+    "windows_os_version": "10.0.26300",
+    "kernel_version": "6.6.87.2-microsoft-standard-WSL2 (#1 SMP PREEMPT_DYNAMIC Thu Jun  5 18:30:46 UTC 2025)",
+    "os_kernel": "6.6.87.2-microsoft-standard-WSL2 (x86_64)"
+  },
+  "summary": {
+    "successful_tests": 6,
+    "failed_tests": 0,
+    "total_tests": 6
+  },
+  "results": [
+    {
+      "benchmark": "memory_latency",
+      "binary": "multichase",
+      "command": "./multichase -m 256m -s 64 -n 5 -a",
+      "pinned_cpus": "0-1",
+      "benchmark_cores": 2,
+      "result": "82.394 ns",
+      "elapsed_sec": 4.18,
+      "status": "SUCCESS"
+    },
+    {
+      "benchmark": "multiload_latency",
+      "binary": "multiload_latency",
+      "command": "./multiload -c simple -m 256m -s 64 -n 2 -a",
+      "pinned_cpus": "0-1",
+      "benchmark_cores": 2,
+      "result": "81.752 ns",
+      "elapsed_sec": 11.0,
+      "status": "SUCCESS"
+    },
+    {
+      "benchmark": "memory_bandwidth",
+      "binary": "multiload",
+      "command": "./multiload -l stream-sum -m 256m -t 2 -n 2",
+      "pinned_cpus": "0-1",
+      "benchmark_cores": 2,
+      "result": "20900.00 MiB/s",
+      "elapsed_sec": 10.63,
+      "status": "SUCCESS"
+    },
+    {
+      "benchmark": "loaded_latency",
+      "binary": "loaded_latency",
+      "command": "./multiload -c chaseload -l stream-sum -m 256m -t 2 -n 2 -a",
+      "pinned_cpus": "0-1",
+      "benchmark_cores": 2,
+      "result": "139.148 ns latency | 12070.00 MiB/s load",
+      "elapsed_sec": 6.9,
+      "status": "SUCCESS"
+    },
+    {
+      "benchmark": "fairness",
+      "binary": "fairness",
+      "command": "./fairness -n 5",
+      "pinned_cpus": "0-1",
+      "benchmark_cores": 2,
+      "result": "Unrelaxed 15.560 ns | Relaxed 37.000 ns",
+      "elapsed_sec": 6.02,
+      "status": "SUCCESS"
+    },
+    {
+      "benchmark": "pingpong",
+      "binary": "pingpong",
+      "command": "./pingpong -u",
+      "pinned_cpus": "0-1",
+      "benchmark_cores": 2,
+      "result": "Avg 189.600 ns (min 189.600, max 189.600)",
+      "elapsed_sec": 1.27,
+      "status": "SUCCESS"
+    }
+  ],
+  "extra_benchmarks": {
+    "cpu_single_events_per_second": 703.92,
+    "cpu_multi_events_per_second": 1226.58,
+    "cpu_multi_threads": 2,
+    "disk_sequential_read_mib_s": 759.6,
+    "disk_sequential_write_mib_s": 446.8,
+    "network_latency_ms": 15.093,
+    "gpu_compute_gflops": 368.5,
+    "gpu_readback_mib_s": 4061.3,
+    "overall_score": 64.8
+  }
+}
