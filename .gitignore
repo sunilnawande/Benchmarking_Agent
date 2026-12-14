@@ -1,1 +1,22 @@
+# Local Python virtual environment & caches
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+
+# Local secrets & runtime logs
 .env
+logs/
+
+# Compiled Google Multichase build artifacts (built by ./setup_laptop.sh)
+multichase/*.o
+multichase/expand.h
+multichase/multichase
+multichase/multiload
+multichase/pingpong
+multichase/fairness
+
+# Temporary benchmark & backup files
+.benchmark-agent-fio-test.bin
+results/*.tmp
+results.corrupt.*.json

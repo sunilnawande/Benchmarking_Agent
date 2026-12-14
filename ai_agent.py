@@ -589,22 +589,10 @@ Rules:
 8. History limit must be between 1 and 20.
 9. Use benchmark="all" for all benchmark history.
 10. Use compare_history (with "benchmark": "all" or one benchmark name) when comparing past local runs on this PC. Use compare_laptops (target="all" or peer name) when comparing saved peer/colleague reports.
-11. Use system_info when the user asks about their computer specifications.
-12. Use ram_diagnostics when the user asks about installed RAM,
-memory make, manufacturer, brand, model, part number,
-hardware specifications or datasheet.
-
-Understand the user's intent regardless of how the question
-is phrased.
-
-Return {"action": "ram_diagnostics"} for these requests.
-Never invent RAM hardware information.
+11. Use system_info (with "focus": "ram" | "cpu" | "os" | "kernel" | "compiler" | "all") when the user asks about computer specifications. Set "focus" to the specific component asked about (e.g. "ram" for RAM make/brand/speed/modules), or "all" for full system specs.
+12. Use ram_diagnostics when the user asks specifically for installed RAM hardware datasheet or DIMM diagnostics. Never invent RAM hardware information.
 13. If a benchmark request is ambiguous (e.g., 'run the test' without specifying full suite or which component), return action="chat" asking one short clarifying question instead of launching run_full_suite.
 14. Optional "cores" field (integer 1..N or "all"; omit for default 4 cores) may be included on run_full_suite, run_multichase_suite, run_cpu_benchmark, run_disk_benchmark, or run_benchmark when the user specifies a core count (e.g. "on 6 cores", "using 10 cores", "on all cores").
-=======
-11. Use system_info (with "focus": "ram" | "cpu" | "os" | "kernel" | "compiler" | "all") when the user asks about computer specifications. Set "focus" to the specific component asked about (e.g. "ram" for RAM make/brand/speed/modules), or "all" for full system specs.
-12. If a benchmark request is ambiguous (e.g., 'run the test' without specifying full suite or which component), return action="chat" asking one short clarifying question instead of launching run_full_suite.
-13. Optional "cores" field (integer 1..N or "all"; omit for default 4 cores) may be included on run_full_suite, run_multichase_suite, run_cpu_benchmark, run_disk_benchmark, or run_benchmark when the user specifies a core count (e.g. "on 6 cores", "using 10 cores", "on all cores").
 """
 
 
@@ -718,9 +706,6 @@ def validate_action(data):
         return data
     
     if action == "system_info":
-        return {"action": "system_info"}
-    if action == "ram_diagnostics":
-        return {"action": "ram_diagnostics"}
         focus = str(data.get("focus") or "all").strip().lower()
         if focus not in {"all", "ram", "cpu", "os", "kernel", "compiler"}:
             focus = "all"
@@ -1416,16 +1401,24 @@ def add_ram_details(system_info):
     ram_info = detect_ram_info()
     modules = ram_info.get("modules", [])
 
-    system_info["ram_make"] = ", ".join(dict.fromkeys(
+    detected_make = ", ".join(dict.fromkeys(
         m.get("manufacturer") or "Unknown"
         for m in modules
-    )) or "Unknown"
+    ))
+    if detected_make and detected_make != "Unknown":
+        system_info["ram_make"] = detected_make
+    elif not system_info.get("ram_make"):
+        system_info["ram_make"] = "Unknown"
 
-    system_info["ram_datasheet_url"] = ", ".join(dict.fromkeys(
+    detected_urls = ", ".join(dict.fromkeys(
         m["datasheet_search_url"]
         for m in modules
         if m.get("datasheet_search_url")
-    )) or "Not Available"
+    ))
+    if detected_urls:
+        system_info["ram_datasheet_url"] = detected_urls
+    elif not system_info.get("ram_datasheet_url"):
+        system_info["ram_datasheet_url"] = "Not Available"
 
     return system_info
 
@@ -1791,15 +1784,8 @@ def _dispatch_action(user_input, action):
         print(explanation)
 
     elif action["action"] == "system_info":
-        print("\nDetecting local system information...")
-        system_info = add_ram_details(
-            benchmark_engine.detect_system_info()
-        )
-        print("\nDETECTED SYSTEM INFORMATION:")
-        for key, value in system_info.items():
-            print(f"- {key}: {value}")
         focus = action.get("focus", "all")
-        system_info = benchmark_engine.detect_system_info()
+        system_info = add_ram_details(benchmark_engine.detect_system_info())
         if focus == "all":
             print("\nDetecting local system information...")
             print("\nDETECTED SYSTEM INFORMATION:")
