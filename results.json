@@ -1,9 +1,9 @@
 {
     "system_info": {
-        "hostname": "DESKTOP-AUCGNLA",
+        "hostname": "DESKTOP-R9LHREE",
         "manufacturer": "LENOVO",
-        "model": "21M3S0AN00",
-        "cpu": "AMD Ryzen 5 7535HS with Radeon Graphics",
+        "model": "21JRS0AY00",
+        "cpu": "AMD Ryzen 5 7530U with Radeon Graphics",
         "compiler": "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
         "architecture": "x86_64",
         "physical_cores": 6,
@@ -11,32 +11,40 @@
         "logical_cpus": 12,
         "benchmark_cores": 4,
         "pinned_cpus": "0-3",
-        "windows_ram_gb": 14.78,
-        "memory_gb": 7.15,
-        "ram_make": "Ramaxel Technology",
-        "ram_part_numbers": "RMSB3410HA88IBF-5600",
-        "ram_type": "DDR5",
-        "ram_speed_mts": 4800,
-        "ram_details": "16 GB (1 module) Ramaxel Technology DDR5 @ 4800 MT/s",
+        "windows_ram_gb": 14.83,
+        "memory_gb": 7.18,
+        "ram_make": "Samsung",
+        "ram_part_numbers": "M471A1G44BB0-CWE, M471A1G44CB0-CWE",
+        "ram_type": "DDR4",
+        "ram_speed_mts": 3200,
+        "ram_details": "16 GB (2x 8 GB) Samsung DDR4 @ 3200 MT/s",
         "ram_modules": [
             {
                 "slot": "DIMM 0",
-                "manufacturer": "Ramaxel Technology",
-                "part_number": "RMSB3410HA88IBF-5600",
-                "capacity_gb": 16.0,
-                "speed_mts": 4800,
-                "memory_type": "DDR5"
+                "manufacturer": "Samsung",
+                "part_number": "M471A1G44BB0-CWE",
+                "capacity_gb": 8.0,
+                "speed_mts": 3200,
+                "memory_type": "DDR4"
+            },
+            {
+                "slot": "DIMM 0",
+                "manufacturer": "Samsung",
+                "part_number": "M471A1G44CB0-CWE",
+                "capacity_gb": 8.0,
+                "speed_mts": 3200,
+                "memory_type": "DDR4"
             }
         ],
         "os_version": "Ubuntu 26.04.1 LTS",
         "windows_os": "Microsoft Windows 11 Pro",
         "windows_os_version": "10.0.26300",
-        "operating_system": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
-        "kernel": "6.6.87.2-microsoft-standard-WSL2",
-        "kernel_version": "6.6.87.2-microsoft-standard-WSL2 (#1 SMP PREEMPT_DYNAMIC Thu Jun  5 18:30:46 UTC 2025)",
+        "operating_system": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+        "kernel": "6.18.58.1-microsoft-standard-WSL2",
+        "kernel_version": "6.18.58.1-microsoft-standard-WSL2 (#1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026)",
         "python_version": "3.14.4",
         "wsl": true,
-        "detected_at": "2026-12-14T12:35:52+05:30"
+        "detected_at": "2026-12-14T12:49:27+05:30"
     },
     "results": [
         {
@@ -670,6 +678,196 @@
             "error": null,
             "note": "No-admin Windows Direct3D 11 hardware compute shader and staging readback measurement.",
             "source": "Windows PowerShell invoked from WSL; no administrator elevation requested"
+        },
+        {
+            "id": "aafecd5b",
+            "benchmark": "cpu",
+            "benchmark_name": "CPU Performance",
+            "timestamp": "2026-12-14T12:49:47+05:30",
+            "status": "success",
+            "command": "sysbench cpu --cpu-max-prime=20000 --threads=4",
+            "config": {
+                "tool": "sysbench",
+                "cpu_max_prime": 20000,
+                "single_threads": 1,
+                "multi_threads": 4,
+                "benchmark_cores": 4,
+                "pinned_cpus": "0-3",
+                "compiler": "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+                "environment": "WSL2"
+            },
+            "duration_seconds": 20.0,
+            "system_info": {
+                "hostname": "DESKTOP-R9LHREE",
+                "manufacturer": "LENOVO",
+                "model": "21JRS0AY00",
+                "cpu": "AMD Ryzen 5 7530U with Radeon Graphics",
+                "compiler": "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+                "architecture": "x86_64",
+                "physical_cores": 6,
+                "host_threads": 12,
+                "logical_cpus": 12,
+                "benchmark_cores": 4,
+                "pinned_cpus": "0-3",
+                "windows_ram_gb": 14.83,
+                "memory_gb": 7.18,
+                "ram_make": "Samsung",
+                "ram_part_numbers": "M471A1G44BB0-CWE, M471A1G44CB0-CWE",
+                "ram_type": "DDR4",
+                "ram_speed_mts": 3200,
+                "ram_details": "16 GB (2x 8 GB) Samsung DDR4 @ 3200 MT/s",
+                "ram_modules": [
+                    {
+                        "slot": "DIMM 0",
+                        "manufacturer": "Samsung",
+                        "part_number": "M471A1G44BB0-CWE",
+                        "capacity_gb": 8.0,
+                        "speed_mts": 3200,
+                        "memory_type": "DDR4"
+                    },
+                    {
+                        "slot": "DIMM 0",
+                        "manufacturer": "Samsung",
+                        "part_number": "M471A1G44CB0-CWE",
+                        "capacity_gb": 8.0,
+                        "speed_mts": 3200,
+                        "memory_type": "DDR4"
+                    }
+                ],
+                "os_version": "Ubuntu 26.04.1 LTS",
+                "windows_os": "Microsoft Windows 11 Pro",
+                "windows_os_version": "10.0.26300",
+                "operating_system": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+                "kernel": "6.18.58.1-microsoft-standard-WSL2",
+                "kernel_version": "6.18.58.1-microsoft-standard-WSL2 (#1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026)",
+                "python_version": "3.14.4",
+                "wsl": true,
+                "detected_at": "2026-12-14T12:49:27+05:30"
+            },
+            "metrics": {
+                "single_thread": {
+                    "threads": 1,
+                    "events_per_second": 750.95,
+                    "total_events": 7511,
+                    "total_time_seconds": 10.0004,
+                    "latency_min_ms": 1.23,
+                    "latency_average_ms": 1.33,
+                    "latency_max_ms": 8.6,
+                    "latency_95th_percentile_ms": 1.5
+                },
+                "multi_thread": {
+                    "threads": 4,
+                    "events_per_second": 2305.46,
+                    "total_events": 23061,
+                    "total_time_seconds": 10.0013,
+                    "latency_min_ms": 1.23,
+                    "latency_average_ms": 1.73,
+                    "latency_max_ms": 13.56,
+                    "latency_95th_percentile_ms": 2.39
+                },
+                "multi_thread_speedup": 3.07
+            },
+            "stdout": "SINGLE-THREAD TEST\nsysbench 1.0.20 (using system LuaJIT 2.1.1761786044)\n\nRunning the test with following options:\nNumber of threads: 1\nInitializing random number generator from current time\n\n\nPrime numbers limit: 20000\n\nInitializing worker threads...\n\nThreads started!\n\nCPU speed:\n    events per second:   750.95\n\nGeneral statistics:\n    total time:                          10.0004s\n    total number of events:              7511\n\nLatency (ms):\n         min:                                    1.23\n         avg:                                    1.33\n         max:                                    8.60\n         95th percentile:                        1.50\n         sum:                                 9985.53\n\nThreads fairness:\n    events (avg/stddev):           7511.0000/0.00\n    execution time (avg/stddev):   9.9855/0.00\n\n\nMULTI-THREAD TEST\nsysbench 1.0.20 (using system LuaJIT 2.1.1761786044)\n\nRunning the test with following options:\nNumber of threads: 4\nInitializing random number generator from current time\n\n\nPrime numbers limit: 20000\n\nInitializing worker threads...\n\nThreads started!\n\nCPU speed:\n    events per second:  2305.46\n\nGeneral statistics:\n    total time:                          10.0013s\n    total number of events:              23061\n\nLatency (ms):\n         min:                                    1.23\n         avg:                                    1.73\n         max:                                   13.56\n         95th percentile:                        2.39\n         sum:                                39972.48\n\nThreads fairness:\n    events (avg/stddev):           5765.2500/115.86\n    execution time (avg/stddev):   9.9931/0.00\n\n",
+            "stderr": "",
+            "batch_id": "b5d8179d",
+            "repetition": 1
+        },
+        {
+            "id": "eff2ade5",
+            "benchmark": "multichase",
+            "benchmark_name": "Memory latency",
+            "timestamp": "2026-12-14T12:49:52+05:30",
+            "command": [
+                "/home/sunilnawande/sunil/Benchmarking-Agent/multichase/multichase",
+                "-m",
+                "256m",
+                "-s",
+                "64",
+                "-n",
+                "5",
+                "-a"
+            ],
+            "config": {
+                "executable": "multichase",
+                "flags": [
+                    "-m",
+                    "256m",
+                    "-s",
+                    "64",
+                    "-n",
+                    "5",
+                    "-a"
+                ],
+                "benchmark_cores": 4,
+                "pinned_cpus": "0-3",
+                "environment": "WSL2"
+            },
+            "duration_seconds": 4.28,
+            "return_code": 0,
+            "status": "success",
+            "stdout": "97.192\n",
+            "stderr": "",
+            "metrics": {
+                "latency_ns": 97.192
+            },
+            "batch_id": null,
+            "repetition": null
+        },
+        {
+            "id": "d546842e",
+            "benchmark": "multiload_latency",
+            "benchmark_name": "Multiload latency",
+            "timestamp": "2026-12-14T12:50:03+05:30",
+            "command": [
+                "/home/sunilnawande/sunil/Benchmarking-Agent/multichase/multiload",
+                "-c",
+                "simple",
+                "-m",
+                "256m",
+                "-s",
+                "64",
+                "-n",
+                "2",
+                "-a"
+            ],
+            "config": {
+                "executable": "multiload",
+                "flags": [
+                    "-c",
+                    "simple",
+                    "-m",
+                    "256m",
+                    "-s",
+                    "64",
+                    "-n",
+                    "2",
+                    "-a"
+                ],
+                "benchmark_cores": 4,
+                "pinned_cpus": "0-3",
+                "environment": "WSL2"
+            },
+            "duration_seconds": 10.7,
+            "return_code": 0,
+            "status": "success",
+            "stdout": "Samples\t, Byte/thd\t, ChaseThds\t, ChaseNS\t, ChaseMibs\t, ChDeviate\t, LoadThds\t, LdMaxMibs\t, LdAvgMibs\t, LdDeviate\t, ChaseArg\t, MemLdArg\n2     \t, 268435456  \t, 1       \t, 97.975  \t, 78      \t, 0.030   \t, 0       \t, 0       \t, 0       \t, 0.000   \t, simple\t, --------\n",
+            "stderr": "",
+            "metrics": {
+                "samples": 2.0,
+                "memory_bytes_per_thread": 268435456.0,
+                "chase_threads": 1.0,
+                "latency_ns": 97.975,
+                "chase_bandwidth_mibs": 78.0,
+                "chase_deviation": 0.03,
+                "load_threads": 0.0,
+                "max_bandwidth_mibs": 0.0,
+                "average_bandwidth_mibs": 0.0,
+                "bandwidth_deviation": 0.0,
+                "chase_arg": "simple",
+                "workload": "--------"
+            },
+            "batch_id": null,
+            "repetition": null
         }
     ]
 }

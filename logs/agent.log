@@ -130,3 +130,25 @@
 2026-12-14 12:35:53,433 IST | WARNING | sid=fd8ae468 | ai_agent.explain_with_ai:1195 | AI explanation unavailable | model=gemini-2.5-flash | elapsed=0.48s | error=BadRequestError: Error code: 400
 2026-12-14 12:35:53,434 IST | INFO    | sid=fd8ae468 | ai_agent._handle_action:1735 | Action dispatch completed | action=run_full_suite | elapsed=105.42s
 2026-12-14 12:37:10,644 IST | INFO    | sid=fd8ae468 | ai_agent._close_session_logging:96 | Session ended | duration=186.88s
+2026-12-14 12:49:12,070 IST | INFO    | sid=760a3ac8 | ai_agent._init_session_logging:78 | Session started | sid=760a3ac8 | mode=interactive | model=qwen3.5:9b | base_url=http://10.84.0.86:3000/api/v1/ | pid=116462 | cwd=/home/sunilnawande/sunil/Benchmarking-Agent | peers=4
+2026-12-14 12:49:19,354 IST | INFO    | sid=760a3ac8 | ai_agent.main:2003 | User input received | text=run all tests
+2026-12-14 12:49:19,355 IST | INFO    | sid=760a3ac8 | ai_agent.main:2057 | Request routed | source=local | action={"action":"run_full_suite"}
+2026-12-14 12:49:19,355 IST | INFO    | sid=760a3ac8 | ai_agent._handle_action:1733 | Action dispatch started | action=run_full_suite | payload={"action":"run_full_suite"}
+2026-12-14 12:49:24,421 IST | INFO    | sid=760a3ac8 | agent._detect_windows_host_info:365 | Windows host specs queried via PowerShell | elapsed=5.03s | manufacturer=LENOVO | model=21JRS0AY00 | ram_modules=2
+2026-12-14 12:49:24,448 IST | INFO    | sid=760a3ac8 | agent.detect_system_info:578 | System info updated in results.json | host=DESKTOP-R9LHREE | os=Ubuntu 26.04.1 LTS | kernel=6.18.58.1-microsoft-standard-WSL2 | ram_make=Samsung | bench_cores=4
+2026-12-14 12:49:25,592 IST | INFO    | sid=760a3ac8 | ai_agent.log_event:68 | Full benchmark suite started (cores=4, pinned_cpus=0-3)
+2026-12-14 12:49:27,799 IST | INFO    | sid=760a3ac8 | agent._detect_windows_host_info:365 | Windows host specs queried via PowerShell | elapsed=2.17s | manufacturer=LENOVO | model=21JRS0AY00 | ram_modules=2
+2026-12-14 12:49:27,806 IST | INFO    | sid=760a3ac8 | agent.detect_system_info:578 | System info updated in results.json | host=DESKTOP-R9LHREE | os=Ubuntu 26.04.1 LTS | kernel=6.18.58.1-microsoft-standard-WSL2 | ram_make=Samsung | bench_cores=4
+2026-12-14 12:49:27,806 IST | INFO    | sid=760a3ac8 | cpu_benchmark.run_sysbench:24 | Running sysbench CPU test | threads=1 | cmd=/usr/bin/taskset -c 0-3 sysbench cpu --cpu-max-prime=20000 --threads=1 run
+2026-12-14 12:49:37,857 IST | INFO    | sid=760a3ac8 | cpu_benchmark.run_sysbench:24 | Running sysbench CPU test | threads=4 | cmd=/usr/bin/taskset -c 0-3 sysbench cpu --cpu-max-prime=20000 --threads=4 run
+2026-12-14 12:49:47,878 IST | INFO    | sid=760a3ac8 | cpu_benchmark.run_cpu_benchmark:170 | CPU benchmark saved | id=aafecd5b | multi_threads=4 | speedup=3.07 | duration=20.00s
+2026-12-14 12:49:47,878 IST | INFO    | sid=760a3ac8 | ai_agent.log_event:68 | Task [1/11] 'CPU performance' finished (status=success, elapsed=22.29s)
+2026-12-14 12:49:47,917 IST | INFO    | sid=760a3ac8 | agent.run_benchmark:901 | Starting benchmark | name=Memory latency | executable=multichase | cores=4 | pinned_cpus=0-3 | cmd=/usr/bin/taskset -c 0-3 /home/sunilnawande/sunil/Benchmarking-Agent/multichase/multichase -m 256m -s 64 -n 5 -a
+2026-12-14 12:49:52,207 IST | INFO    | sid=760a3ac8 | agent.run_benchmark:982 | Benchmark completed | id=eff2ade5 | benchmark=multichase | status=success | rc=0 | duration=4.28s | metrics=['latency_ns']
+2026-12-14 12:49:52,207 IST | INFO    | sid=760a3ac8 | ai_agent.log_event:68 | Task [2/11] 'Memory latency (multichase)' finished (status=success, elapsed=4.33s)
+2026-12-14 12:49:52,304 IST | INFO    | sid=760a3ac8 | agent.run_benchmark:901 | Starting benchmark | name=Multiload latency | executable=multiload_latency | cores=4 | pinned_cpus=0-3 | cmd=/usr/bin/taskset -c 0-3 /home/sunilnawande/sunil/Benchmarking-Agent/multichase/multiload -c simple -m 256m -s 64 -n 2 -a
+2026-12-14 12:50:03,006 IST | INFO    | sid=760a3ac8 | agent.run_benchmark:982 | Benchmark completed | id=d546842e | benchmark=multiload_latency | status=success | rc=0 | duration=10.70s | metrics=['samples', 'memory_bytes_per_thread', 'chase_threads', 'latency_ns', 'chase_bandwidth_mibs', 'chase_deviation', 'load_threads', 'max_bandwidth_mibs', 'average_bandwidth_mibs', 'bandwidth_deviation', 'chase_arg', 'workload']
+2026-12-14 12:50:03,009 IST | INFO    | sid=760a3ac8 | ai_agent.log_event:68 | Task [3/11] 'Multiload latency' finished (status=success, elapsed=10.80s)
+2026-12-14 12:50:03,060 IST | INFO    | sid=760a3ac8 | agent.run_benchmark:901 | Starting benchmark | name=Memory bandwidth | executable=multiload | cores=4 | pinned_cpus=0-3 | cmd=/usr/bin/taskset -c 0-3 /home/sunilnawande/sunil/Benchmarking-Agent/multichase/multiload -l stream-sum -m 256m -t 2 -n 2
+2026-12-14 12:50:10,857 IST | WARNING | sid=760a3ac8 | ai_agent.main:2067 | Operation interrupted by user (KeyboardInterrupt)
+2026-12-14 12:50:13,880 IST | INFO    | sid=760a3ac8 | ai_agent._close_session_logging:96 | Session ended | duration=61.81s

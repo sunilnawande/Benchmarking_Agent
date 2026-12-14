@@ -589,7 +589,6 @@ Rules:
 8. History limit must be between 1 and 20.
 9. Use benchmark="all" for all benchmark history.
 10. Use compare_history (with "benchmark": "all" or one benchmark name) when comparing past local runs on this PC. Use compare_laptops (target="all" or peer name) when comparing saved peer/colleague reports.
-<<<<<<< HEAD
 11. Use system_info when the user asks about their computer specifications.
 12. Use ram_diagnostics when the user asks about installed RAM,
 memory make, manufacturer, brand, model, part number,
@@ -606,7 +605,6 @@ Never invent RAM hardware information.
 11. Use system_info (with "focus": "ram" | "cpu" | "os" | "kernel" | "compiler" | "all") when the user asks about computer specifications. Set "focus" to the specific component asked about (e.g. "ram" for RAM make/brand/speed/modules), or "all" for full system specs.
 12. If a benchmark request is ambiguous (e.g., 'run the test' without specifying full suite or which component), return action="chat" asking one short clarifying question instead of launching run_full_suite.
 13. Optional "cores" field (integer 1..N or "all"; omit for default 4 cores) may be included on run_full_suite, run_multichase_suite, run_cpu_benchmark, run_disk_benchmark, or run_benchmark when the user specifies a core count (e.g. "on 6 cores", "using 10 cores", "on all cores").
->>>>>>> 1414532 (log updated)
 """
 
 
@@ -718,7 +716,7 @@ def validate_action(data):
         if not isinstance(data.get("response"), str):
             raise ValueError("Invalid chat response.")
         return data
-
+    
     if action == "system_info":
         return {"action": "system_info"}
     if action == "ram_diagnostics":
@@ -727,6 +725,9 @@ def validate_action(data):
         if focus not in {"all", "ram", "cpu", "os", "kernel", "compiler"}:
             focus = "all"
         return {"action": "system_info", "focus": focus}
+
+    if action == "ram_diagnostics":
+        return {"action": "ram_diagnostics"}
 
     if action == "show_history":
 
