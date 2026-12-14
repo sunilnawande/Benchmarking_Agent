@@ -5,6 +5,9 @@ import uuid
 from datetime import datetime
 
 import agent as benchmark_engine
+import logger_config
+
+logger = logger_config.get_logger(__name__)
 
 
 def run_sysbench(threads, cores=None):
@@ -18,6 +21,7 @@ def run_sysbench(threads, cores=None):
     ]
 
     exec_command, _, _ = benchmark_engine.pin_command_to_standard_cores(command, cores=cores)
+    logger.info("Running sysbench CPU test | threads=%s | cmd=%s", threads, " ".join(exec_command))
 
     result = subprocess.run(
         exec_command,
@@ -27,6 +31,7 @@ def run_sysbench(threads, cores=None):
     )
 
     if result.returncode != 0:
+        logger.error("sysbench CPU failed | threads=%s | rc=%s | stderr=%s", threads, result.returncode, (result.stderr or "").strip()[:200])
         raise RuntimeError(
             result.stderr or "Sysbench CPU benchmark failed."
         )
@@ -162,6 +167,13 @@ def run_cpu_benchmark(cores=None):
     }
 
     benchmark_engine.save_record(record)
+    logger.info(
+        "CPU benchmark saved | id=%s | multi_threads=%s | speedup=%s | duration=%.2fs",
+        record["id"],
+        multi_threads,
+        speedup,
+        record["duration_seconds"],
+    )
 
     print("\nCPU benchmark results saved successfully.")
 

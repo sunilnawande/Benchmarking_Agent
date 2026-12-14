@@ -6,6 +6,10 @@ import json
 import shutil
 import subprocess
 
+import logger_config
+
+logger = logger_config.get_logger(__name__)
+
 BASE_DIR = Path(__file__).resolve().parent
 OUTPUT = BASE_DIR / "pc_usage_scorecard.html"
 IST = timezone(timedelta(hours=5, minutes=30), "IST")
@@ -189,6 +193,7 @@ def generate_scorecard_website(data, open_browser=True):
 
     os_version = benchmark_engine.format_os_version(sys_info)
     kernel_version = benchmark_engine.format_kernel_version(sys_info)
+    ram_hardware = benchmark_engine.format_ram_details(sys_info)
 
     sys_rows = "".join(
         f"<tr><th>{escape(k)}</th><td>{escape(str(v))}</td></tr>"
@@ -201,6 +206,7 @@ def generate_scorecard_website(data, open_browser=True):
             ("Cores / Threads", cores_threads),
             ("Benchmark core cap", bench_cap),
             ("Windows RAM", win_ram),
+            ("RAM Hardware", ram_hardware),
             ("WSL RAM", wsl_ram),
             ("Windows GPU (detected)", gpu_label),
         ]
@@ -248,6 +254,9 @@ h1{{font-size:30px;line-height:1.2;margin:0 0 8px}}h2{{font-size:18px;margin:0 0
 <div class="foot">Generated locally by BenchmarkAgent.</div>
 </main></body></html>'''
     OUTPUT.write_text(html_doc, encoding="utf-8")
+    logger.info("Generated HTML scorecard | path=%s | overall_score=%s | open_browser=%s", OUTPUT, overall, open_browser)
     if open_browser:
-        open_in_windows_browser(OUTPUT)
+        opened, detail = open_in_windows_browser(OUTPUT)
+        if not opened:
+            logger.warning("Browser auto-open failed | path=%s | detail=%s", OUTPUT, detail)
     return OUTPUT

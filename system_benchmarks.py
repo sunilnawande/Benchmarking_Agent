@@ -11,6 +11,9 @@ from datetime import datetime
 from pathlib import Path
 
 import agent as engine
+import logger_config
+
+logger = logger_config.get_logger(__name__)
 
 DATA_DIR = Path(__file__).resolve().parent
 DISK_TEST_FILE = DATA_DIR / ".benchmark-agent-fio-test.bin"
@@ -32,6 +35,13 @@ def _record(kind, name, command, start, status, metrics=None, stdout="", stderr=
         "environment": "WSL2" if "microsoft" in platform.release().lower() else platform.system(),
     }
     engine.save_record(item)
+    logger.info(
+        "Recorded system benchmark | id=%s | benchmark=%s | status=%s | duration=%.2fs",
+        item["id"],
+        kind,
+        status,
+        item["duration_seconds"],
+    )
     return item
 
 
@@ -69,9 +79,11 @@ def run_disk_benchmark(cores=None):
         for key, options in tests:
             cmd = common + options
             exec_cmd, _, _ = engine.pin_command_to_standard_cores(cmd, cores=cores)
+            logger.debug("Running fio subtest | key=%s | cmd=%s", key, " ".join(exec_cmd))
             proc = subprocess.run(exec_cmd, capture_output=True, text=True, timeout=120)
             outputs.append(f"$ {' '.join(cmd)}\n{proc.stdout}\n{proc.stderr}")
             if proc.returncode != 0:
+                logger.warning("fio subtest failed | key=%s | rc=%s", key, proc.returncode)
                 overall = "failed"
                 continue
             try:

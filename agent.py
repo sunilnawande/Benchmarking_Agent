@@ -13,6 +13,10 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import logger_config
+
+logger = logger_config.get_logger(__name__)
+
 # ==================================================
 # CONFIGURATION
 # ==================================================
@@ -219,15 +223,107 @@ def _detect_linux_os_version():
     return platform.platform()
 
 
+_SMBIOS_MEMORY_TYPES = {
+    20: "DDR",
+    21: "DDR2",
+    24: "DDR3",
+    26: "DDR4",
+    27: "LPDDR",
+    28: "LPDDR2",
+    29: "LPDDR3",
+    30: "LPDDR4",
+    34: "DDR5",
+    35: "LPDDR5",
+}
+
+
+def _parse_ram_modules(raw_modules):
+    """Normalize Win32_PhysicalMemory entries into structured modules and summary fields."""
+    if isinstance(raw_modules, dict):
+        raw_modules = [raw_modules]
+    if not isinstance(raw_modules, list):
+        return [], {}
+
+    modules = []
+    makes = []
+    parts = []
+    types = []
+    speeds = []
+    total_gb = 0.0
+
+    for item in raw_modules:
+        if not isinstance(item, dict):
+            continue
+        make = (item.get("Manufacturer") or "").strip() or None
+        part = (item.get("PartNumber") or "").strip() or None
+        slot = (item.get("DeviceLocator") or item.get("BankLabel") or "").strip() or None
+        cap_bytes = item.get("Capacity")
+        cap_gb = round(float(cap_bytes) / (1024 ** 3), 2) if cap_bytes else None
+        if cap_gb:
+            total_gb += cap_gb
+        speed_raw = item.get("ConfiguredClockSpeed") or item.get("Speed")
+        speed_mts = int(speed_raw) if speed_raw else None
+        mem_code = item.get("SMBIOSMemoryType")
+        mem_type = _SMBIOS_MEMORY_TYPES.get(int(mem_code)) if mem_code is not None else None
+
+        modules.append({
+            "slot": slot,
+            "manufacturer": make,
+            "part_number": part,
+            "capacity_gb": cap_gb,
+            "speed_mts": speed_mts,
+            "memory_type": mem_type,
+        })
+        if make and make not in makes:
+            makes.append(make)
+        if part and part not in parts:
+            parts.append(part)
+        if mem_type and mem_type not in types:
+            types.append(mem_type)
+        if speed_mts and speed_mts not in speeds:
+            speeds.append(speed_mts)
+
+    if not modules:
+        return [], {}
+
+    ram_make = ", ".join(makes) if makes else None
+    ram_parts = ", ".join(parts) if parts else None
+    ram_type = "/".join(types) if types else None
+    ram_speed = max(speeds) if speeds else None
+
+    total_label = f"{int(total_gb) if total_gb.is_integer() else round(total_gb, 2)} GB" if total_gb else None
+    slot_caps = [m["capacity_gb"] for m in modules if m.get("capacity_gb")]
+    if len(modules) > 1 and slot_caps and len(set(slot_caps)) == 1:
+        cap_one = int(slot_caps[0]) if float(slot_caps[0]).is_integer() else slot_caps[0]
+        layout = f"{len(modules)}x {cap_one} GB"
+    elif total_label:
+        layout = f"{len(modules)} module{'s' if len(modules) != 1 else ''}"
+    else:
+        layout = None
+
+    detail_parts = [p for p in [total_label, f"({layout})" if layout else None, ram_make, ram_type, f"@ {ram_speed} MT/s" if ram_speed else None] if p]
+    summary = {
+        "ram_make": ram_make,
+        "ram_part_numbers": ram_parts,
+        "ram_type": ram_type,
+        "ram_speed_mts": ram_speed,
+        "ram_details": " ".join(detail_parts) if detail_parts else None,
+        "ram_modules": modules,
+    }
+    return modules, summary
+
+
 def _detect_windows_host_info():
-    """Collect Manufacturer, Model, OS version, physical cores/threads, and host RAM when running under WSL."""
+    """Collect Manufacturer, Model, OS version, physical cores/threads, host RAM, and RAM modules when running under WSL."""
     powershell_bin = shutil.which("powershell.exe")
     if not powershell_bin:
+        logger.debug("Skipping Windows host query: powershell.exe not found on PATH")
         return {}
     script = (
         "$cs=Get-CimInstance Win32_ComputerSystem; "
         "$cpu=Get-CimInstance Win32_Processor | Select-Object -First 1; "
         "$os=Get-CimInstance Win32_OperatingSystem | Select-Object -First 1; "
+        "$mem=@(Get-CimInstance Win32_PhysicalMemory | Select-Object Manufacturer,PartNumber,Capacity,ConfiguredClockSpeed,Speed,SMBIOSMemoryType,DeviceLocator,BankLabel); "
         "[pscustomobject]@{"
         "manufacturer=$cs.Manufacturer;"
         "model=$cs.Model;"
@@ -236,9 +332,11 @@ def _detect_windows_host_info():
         "physical_cores=$cpu.NumberOfCores;"
         "host_threads=$cpu.NumberOfLogicalProcessors;"
         "windows_os=$os.Caption;"
-        "windows_os_version=$os.Version"
-        "} | ConvertTo-Json -Compress"
+        "windows_os_version=$os.Version;"
+        "ram_modules=$mem"
+        "} | ConvertTo-Json -Depth 4 -Compress"
     )
+    t0 = time.time()
     try:
         win_cwd = "/mnt/c" if Path("/mnt/c").is_dir() else None
         proc = subprocess.run(
@@ -251,13 +349,27 @@ def _detect_windows_host_info():
             check=False,
         )
         if proc.returncode != 0 or not proc.stdout.strip():
+            logger.warning(
+                "Windows host CIM query returned empty/non-zero | rc=%s | elapsed=%.2fs | stderr=%s",
+                proc.returncode,
+                time.time() - t0,
+                (proc.stderr or "").strip()[:200],
+            )
             return {}
         payload = json.loads(proc.stdout.strip())
         if not isinstance(payload, dict):
             return {}
         win_bytes = payload.get("windows_ram_bytes")
         win_gb = round(float(win_bytes) / (1024 ** 3), 2) if win_bytes else None
-        return {
+        mods, ram_summary = _parse_ram_modules(payload.get("ram_modules"))
+        logger.info(
+            "Windows host specs queried via PowerShell | elapsed=%.2fs | manufacturer=%s | model=%s | ram_modules=%d",
+            time.time() - t0,
+            (payload.get("manufacturer") or "").strip() or None,
+            (payload.get("model") or "").strip() or None,
+            len(mods),
+        )
+        out = {
             "manufacturer": (payload.get("manufacturer") or "").strip() or None,
             "model": (payload.get("model") or "").strip() or None,
             "windows_processor": (payload.get("processor") or "").strip() or None,
@@ -267,8 +379,32 @@ def _detect_windows_host_info():
             "windows_os": (payload.get("windows_os") or "").strip() or None,
             "windows_os_version": (payload.get("windows_os_version") or "").strip() or None,
         }
-    except Exception:
+        out.update(ram_summary)
+        return out
+    except Exception as exc:
+        logger.warning("Windows host CIM query failed | elapsed=%.2fs | error=%s: %s", time.time() - t0, type(exc).__name__, exc)
         return {}
+
+
+def format_ram_details(sys_info):
+    """Return a concise RAM hardware summary from system_info metadata."""
+    info = sys_info or {}
+    if info.get("ram_details"):
+        if info.get("ram_part_numbers"):
+            return f"{info['ram_details']} ({info['ram_part_numbers']})"
+        return str(info["ram_details"])
+    if info.get("ram_make"):
+        parts = [str(info["ram_make"])]
+        if info.get("ram_type"):
+            parts.append(str(info["ram_type"]))
+        if info.get("ram_speed_mts"):
+            parts.append(f"@ {info['ram_speed_mts']} MT/s")
+        if info.get("ram_part_numbers"):
+            parts.append(f"({info['ram_part_numbers']})")
+        return " ".join(parts)
+    if info.get("windows_ram_gb") is not None:
+        return f"{info['windows_ram_gb']:.2f} GB (make/model not detected)"
+    return "Not detected"
 
 
 def format_os_version(sys_info):
@@ -420,6 +556,12 @@ def detect_system_info():
         "pinned_cpus": cpu_mask,
         "windows_ram_gb": host_info.get("windows_ram_gb") if host_info.get("windows_ram_gb") is not None else prev_info.get("windows_ram_gb"),
         "memory_gb": memory_gb,
+        "ram_make": host_info.get("ram_make") or prev_info.get("ram_make"),
+        "ram_part_numbers": host_info.get("ram_part_numbers") or prev_info.get("ram_part_numbers"),
+        "ram_type": host_info.get("ram_type") or prev_info.get("ram_type"),
+        "ram_speed_mts": host_info.get("ram_speed_mts") or prev_info.get("ram_speed_mts"),
+        "ram_details": host_info.get("ram_details") or prev_info.get("ram_details"),
+        "ram_modules": host_info.get("ram_modules") or prev_info.get("ram_modules"),
         "os_version": _detect_linux_os_version(),
         "windows_os": host_info.get("windows_os") or prev_info.get("windows_os") or gpu_os.get("Caption"),
         "windows_os_version": host_info.get("windows_os_version") or prev_info.get("windows_os_version") or gpu_os.get("Version"),
@@ -433,9 +575,18 @@ def detect_system_info():
 
     doc["system_info"] = info
     _save_results_document(doc)
+    logger.info(
+        "System info updated in results.json | host=%s | os=%s | kernel=%s | ram_make=%s | bench_cores=%s",
+        info.get("hostname"),
+        info.get("os_version"),
+        info.get("kernel"),
+        info.get("ram_make"),
+        info.get("benchmark_cores"),
+    )
     if SYSTEM_FILE.exists():
         try:
             SYSTEM_FILE.unlink()
+            logger.info("Removed legacy system_info.json after merging into results.json")
         except OSError:
             pass
     return info
@@ -741,11 +892,20 @@ def run_benchmark(choice, batch_id=None, repetition=None, cores=None):
     command = build_command(choice, cores=cores)
 
     if not Path(command[0]).is_file():
+        logger.error("Benchmark executable missing | benchmark=%s | path=%s", name, command[0])
         print("Benchmark executable not found:", command[0])
         print("Run ./setup_laptop.sh (requires: sudo apt install -y build-essential make perl) or set MULTICHASE_DIR.")
         return None
 
     exec_command, cpu_mask, core_limit = pin_command_to_standard_cores(command, cores=cores)
+    logger.info(
+        "Starting benchmark | name=%s | executable=%s | cores=%s | pinned_cpus=%s | cmd=%s",
+        name,
+        executable,
+        core_limit,
+        cpu_mask,
+        " ".join(exec_command),
+    )
 
     print("\nRunning:", name)
     print("Command:", " ".join(exec_command))
@@ -818,6 +978,26 @@ def run_benchmark(choice, batch_id=None, repetition=None, cores=None):
         }
 
     save_record(record)
+    if record["status"] == "success":
+        logger.info(
+            "Benchmark completed | id=%s | benchmark=%s | status=%s | rc=%s | duration=%.2fs | metrics=%s",
+            record["id"],
+            executable,
+            record["status"],
+            record["return_code"],
+            record["duration_seconds"],
+            list((record.get("metrics") or {}).keys()),
+        )
+    else:
+        logger.error(
+            "Benchmark abnormal completion | id=%s | benchmark=%s | status=%s | rc=%s | duration=%.2fs | stderr=%s",
+            record["id"],
+            executable,
+            record["status"],
+            record["return_code"],
+            record["duration_seconds"],
+            (record.get("stderr") or "").strip()[:300],
+        )
 
     print("Status:", record["status"])
     print("Duration:", duration, "seconds")
@@ -1191,6 +1371,14 @@ benchmark results.
 """
 
     REPORT_FILE.write_text(report, encoding="utf-8")
+    logger.info(
+        "Generated HTML report | path=%s | total_records=%d | successful=%d | failed=%d | open_browser=%s",
+        REPORT_FILE,
+        len(records),
+        successful,
+        failed,
+        open_browser,
+    )
 
     print("\nHTML report generated successfully.")
     print("Location:", REPORT_FILE)

@@ -1,10 +1,13 @@
 import argparse
 import cpu_benchmark
+import logging
 import system_benchmarks
 import os
 import json
 import re
 import shutil
+import sys
+import traceback
 try:
     import readline
 except ImportError:
@@ -17,6 +20,7 @@ import openai
 from openai import OpenAI
 import agent as benchmark_engine
 import laptop_comparison
+import logger_config
 import performance_analysis
 import performance_scoring
 import gpu_diagnostics
@@ -45,6 +49,52 @@ def _load_dotenv():
 
 
 _load_dotenv()
+
+LOG_DIR = logger_config.LOG_DIR
+LOG_FILE = logger_config.LOG_FILE
+logger = logger_config.get_logger(__name__)
+_SESSION_START_TS = None
+
+
+def _redact_secrets(text):
+    """Mask API keys and Bearer tokens before writing any text to log files."""
+    return logger_config.redact_secrets(text)
+
+
+def log_event(level, message):
+    """Log an operational message through the centralized benchmark_agent logger."""
+    lvl = getattr(logging, str(level).upper(), logging.INFO) if "logging" in globals() else 20
+    clean_msg = " ".join(str(message).splitlines()).strip()
+    logger.log(lvl, clean_msg)
+
+
+def _init_session_logging(mode="interactive"):
+    """Start a traced session in logs/agent.log (operational logs only)."""
+    global _SESSION_START_TS
+    _SESSION_START_TS = time.time()
+    sid, log_path = logger_config.start_new_session()
+    base_url = getattr(client, "base_url", "unknown")
+    peers = sorted(laptop_comparison.get_peer_registry().keys())
+    logger.info(
+        "Session started | sid=%s | mode=%s | model=%s | base_url=%s | pid=%s | cwd=%s | peers=%d",
+        sid,
+        mode,
+        MODEL,
+        base_url,
+        os.getpid(),
+        os.getcwd(),
+        len(peers),
+    )
+    return log_path
+
+
+def _close_session_logging():
+    """Record session completion in logs/agent.log."""
+    global _SESSION_START_TS
+    if _SESSION_START_TS is not None:
+        elapsed = round(time.time() - _SESSION_START_TS, 2)
+        logger.info("Session ended | duration=%.2fs", elapsed)
+        _SESSION_START_TS = None
 
 
 def _create_ai_client():
@@ -171,6 +221,38 @@ def _quick_menu_text():
         "  9  Live CPU / RAM / disk / network snapshot",
         "  help  Show this menu  |  exit  Quit",
     ])
+
+
+def _detect_spec_focus(text):
+    """Detect targeted hardware/OS spec questions so we only return what the user asked."""
+    is_bench_or_monitor = any(
+        term in text for term in (
+            "latency", "bandwidth", "multichase", "multiload", "benchmark",
+            "test", "speed test", "usage", "snapshot", "available", "free"
+        )
+    )
+    if (
+        ("ram" in text or ("memory" in text and not is_bench_or_monitor))
+        and any(term in text for term in (
+            "make", "brand", "manufacturer", "vendor", "model", "part",
+            "speed", "mhz", "mt/s", "ddr", "slot", "stick", "module",
+            "type", "detail", "spec", "info", "capacity", "size", "how much",
+            "what", "which", "who", "give", "show", "tell", "check", "get"
+        ))
+    ):
+        return "ram"
+    if any(term in text for term in ("os version", "windows version", "ubuntu version", "operating system", "what os", "which os")):
+        return "os"
+    if any(term in text for term in ("kernel version", "linux kernel", "what kernel", "which kernel")):
+        return "kernel"
+    if (
+        not is_bench_or_monitor
+        and any(term in text for term in ("which cpu", "what cpu", "cpu model", "cpu name", "which processor", "what processor", "processor model", "cpu specs", "processor info"))
+    ):
+        return "cpu"
+    if any(term in text for term in ("compiler", "gcc version")):
+        return "compiler"
+    return None
 
 
 def local_action_for_request(user_input):
@@ -368,8 +450,11 @@ def local_action_for_request(user_input):
         return {"action": "analyze_performance"}
     if any(term in text for term in ("system resource", "resource usage", "current system usage", "system snapshot", "live usage")):
         return {"action": "system_monitor"}
+    spec_focus = _detect_spec_focus(text)
+    if spec_focus:
+        return {"action": "system_info", "focus": spec_focus}
     if any(term in text for term in ("system info", "system information", "pc specs", "laptop specs", "hardware specs", "computer specifications")):
-        return {"action": "system_info"}
+        return {"action": "system_info", "focus": "all"}
     return None
 
 SYSTEM_PROMPT = """
@@ -406,7 +491,8 @@ For a comparison request:
 
 For a system information request:
 {
-    "action": "system_info"
+    "action": "system_info",
+    "focus": "all"
 }
 
 For a normal question:
@@ -503,6 +589,7 @@ Rules:
 8. History limit must be between 1 and 20.
 9. Use benchmark="all" for all benchmark history.
 10. Use compare_history (with "benchmark": "all" or one benchmark name) when comparing past local runs on this PC. Use compare_laptops (target="all" or peer name) when comparing saved peer/colleague reports.
+<<<<<<< HEAD
 11. Use system_info when the user asks about their computer specifications.
 12. Use ram_diagnostics when the user asks about installed RAM,
 memory make, manufacturer, brand, model, part number,
@@ -515,6 +602,11 @@ Return {"action": "ram_diagnostics"} for these requests.
 Never invent RAM hardware information.
 13. If a benchmark request is ambiguous (e.g., 'run the test' without specifying full suite or which component), return action="chat" asking one short clarifying question instead of launching run_full_suite.
 14. Optional "cores" field (integer 1..N or "all"; omit for default 4 cores) may be included on run_full_suite, run_multichase_suite, run_cpu_benchmark, run_disk_benchmark, or run_benchmark when the user specifies a core count (e.g. "on 6 cores", "using 10 cores", "on all cores").
+=======
+11. Use system_info (with "focus": "ram" | "cpu" | "os" | "kernel" | "compiler" | "all") when the user asks about computer specifications. Set "focus" to the specific component asked about (e.g. "ram" for RAM make/brand/speed/modules), or "all" for full system specs.
+12. If a benchmark request is ambiguous (e.g., 'run the test' without specifying full suite or which component), return action="chat" asking one short clarifying question instead of launching run_full_suite.
+13. Optional "cores" field (integer 1..N or "all"; omit for default 4 cores) may be included on run_full_suite, run_multichase_suite, run_cpu_benchmark, run_disk_benchmark, or run_benchmark when the user specifies a core count (e.g. "on 6 cores", "using 10 cores", "on all cores").
+>>>>>>> 1414532 (log updated)
 """
 
 
@@ -540,6 +632,8 @@ def ask_ai(user_input):
     messages.extend(CHAT_HISTORY[-12:])
     messages.append({"role": "user", "content": user_input})
 
+    t0 = time.time()
+    logger.debug("Sending intent classification request | model=%s | input_chars=%d", MODEL, len(user_input))
     try:
         response = client.chat.completions.create(
             model=MODEL,
@@ -547,7 +641,18 @@ def ask_ai(user_input):
             temperature=0,
             **_extra_model_kwargs(),
         )
+        usage = getattr(response, "usage", None)
+        finish = getattr(response.choices[0], "finish_reason", None) if getattr(response, "choices", None) else None
+        logger.info(
+            "AI intent classification succeeded | model=%s | elapsed=%.2fs | finish_reason=%s | prompt_tokens=%s | completion_tokens=%s",
+            MODEL,
+            time.time() - t0,
+            finish,
+            getattr(usage, "prompt_tokens", None),
+            getattr(usage, "completion_tokens", None),
+        )
     except Exception as exc:
+        logger.error("AI intent classification failed | model=%s | elapsed=%.2fs | error=%s: %s", MODEL, time.time() - t0, type(exc).__name__, exc)
         raise RuntimeError(
             f"AI service is unreachable or timed out ({type(exc).__name__}). "
             "You can still run local commands directly: 'run full benchmark', "
@@ -615,9 +720,16 @@ def validate_action(data):
         return data
 
     if action == "system_info":
+<<<<<<< HEAD
         return {"action": "system_info"}
     if action == "ram_diagnostics":
         return {"action": "ram_diagnostics"}
+=======
+        focus = str(data.get("focus") or "all").strip().lower()
+        if focus not in {"all", "ram", "cpu", "os", "kernel", "compiler"}:
+            focus = "all"
+        return {"action": "system_info", "focus": focus}
+>>>>>>> 1414532 (log updated)
 
     if action == "show_history":
 
@@ -1058,6 +1170,8 @@ def compact_for_ai(value, depth=0):
 
 def explain_with_ai(system_message, user_message):
     """Use a bounded response; fall back gracefully if the model is rate-limited or offline."""
+    t0 = time.time()
+    logger.debug("Sending AI explanation request | model=%s | payload_chars=%d", MODEL, len(user_message[:9000]))
     try:
         response = client.chat.completions.create(
             model=MODEL,
@@ -1069,8 +1183,19 @@ def explain_with_ai(system_message, user_message):
             max_tokens=900,
             **_extra_model_kwargs(),
         )
+        usage = getattr(response, "usage", None)
+        finish = getattr(response.choices[0], "finish_reason", None) if getattr(response, "choices", None) else None
+        logger.info(
+            "AI explanation generated | model=%s | elapsed=%.2fs | finish_reason=%s | prompt_tokens=%s | completion_tokens=%s",
+            MODEL,
+            time.time() - t0,
+            finish,
+            getattr(usage, "prompt_tokens", None),
+            getattr(usage, "completion_tokens", None),
+        )
         return _strip_thinking_and_fences(response.choices[0].message.content)
     except Exception as exc:
+        logger.warning("AI explanation unavailable | model=%s | elapsed=%.2fs | error=%s: %s", MODEL, time.time() - t0, type(exc).__name__, exc)
         message = str(exc)
         if "413" in message or "tokens per minute" in message.lower():
             return ("The benchmark completed, but the AI explanation was deferred "
@@ -1133,10 +1258,64 @@ def explain_comparison(user_request, comparison):
     )
 
 
-def explain_system_info(user_request, system_info):
+def _focused_system_info_subset(system_info, focus):
+    """Extract only the fields relevant to a targeted specification question."""
+    info = system_info or {}
+    if focus == "ram":
+        return {
+            "ram_make": info.get("ram_make"),
+            "ram_type": info.get("ram_type"),
+            "ram_speed_mts": info.get("ram_speed_mts"),
+            "ram_part_numbers": info.get("ram_part_numbers"),
+            "ram_details": benchmark_engine.format_ram_details(info),
+            "windows_ram_gb": info.get("windows_ram_gb"),
+            "wsl_ram_gb": info.get("memory_gb"),
+            "ram_modules": info.get("ram_modules"),
+            "wsl": info.get("wsl"),
+        }
+    if focus == "os":
+        return {
+            "os_version": benchmark_engine.format_os_version(info),
+            "linux_distro": info.get("os_version"),
+            "windows_os": info.get("windows_os"),
+            "windows_os_version": info.get("windows_os_version"),
+            "operating_system": info.get("operating_system"),
+            "wsl": info.get("wsl"),
+        }
+    if focus == "kernel":
+        return {
+            "kernel": info.get("kernel"),
+            "kernel_version": benchmark_engine.format_kernel_version(info),
+            "architecture": info.get("architecture"),
+            "wsl": info.get("wsl"),
+        }
+    if focus == "cpu":
+        return {
+            "cpu": info.get("cpu"),
+            "architecture": info.get("architecture"),
+            "physical_cores": info.get("physical_cores"),
+            "host_threads": info.get("host_threads"),
+            "logical_cpus": info.get("logical_cpus"),
+            "benchmark_cores": info.get("benchmark_cores"),
+            "pinned_cpus": info.get("pinned_cpus"),
+            "wsl": info.get("wsl"),
+        }
+    if focus == "compiler":
+        return {"compiler": info.get("compiler")}
+    return info
+
+
+def explain_system_info(user_request, system_info, focus="all"):
+
+    payload = system_info if focus == "all" else _focused_system_info_subset(system_info, focus)
+    focus_rule = (
+        f"7. The user specifically asked about '{focus}'. Answer ONLY what they asked about in 1-3 concise sentences or bullets; do NOT list unrelated specifications."
+        if focus != "all"
+        else ""
+    )
 
     return explain_with_ai(
-        """
+        f"""
         You are a computer hardware and system information assistant.
 
         Explain the actual system information supplied by Python.
@@ -1150,10 +1329,11 @@ def explain_system_info(user_request, system_info):
         5. Do not confuse logical CPUs with physical CPU cores.
         6. Do not describe WSL-visible memory as the laptop's total
            physical RAM.
+        {focus_rule}
         """,
         "User request: " + user_request +
         "\n\nActual detected system information:\n" +
-        json.dumps(compact_for_ai(system_info), separators=(",", ":"))
+        json.dumps(compact_for_ai(payload), separators=(",", ":"))
     )
 
 
@@ -1278,6 +1458,7 @@ def format_multichase_results_table(system_info, records):
     compiler = system_info.get("compiler") or "Not detected"
     os_version = benchmark_engine.format_os_version(system_info)
     kernel_version = benchmark_engine.format_kernel_version(system_info)
+    ram_hardware = benchmark_engine.format_ram_details(system_info)
 
     lines = [
         "=" * 80,
@@ -1293,8 +1474,12 @@ def format_multichase_results_table(system_info, records):
         f"Kernel Version : {kernel_version}",
         f"Compiler       : {compiler}",
         f"Win / WSL RAM  : {win_ram} / {wsl_ram}",
+<<<<<<< HEAD
         f"RAM Make       : {system_info.get('ram_make', 'Unknown')}",
         f"RAM Datasheet  : {system_info.get('ram_datasheet_url', 'Not Available')}",
+=======
+        f"RAM Hardware   : {ram_hardware}",
+>>>>>>> 1414532 (log updated)
         f"Cores / Threads: {cores_threads} (Host) | Test Cap: {cap_label}",
         "",
         "BENCHMARK RESULTS",
@@ -1391,6 +1576,7 @@ def run_multichase_suite(user_request, cores=None):
         run_system_info["pinned_cpus"] = benchmark_engine.pinned_cpu_mask(resolved_cores)
 
     print(f"\nRunning all 6 Google Multichase benchmarks on {resolved_cores} cores (CPUs {run_system_info.get('pinned_cpus') or 'unpinned'})...")
+    log_event("INFO", f"Multichase suite started (cores={resolved_cores}, pinned_cpus={run_system_info.get('pinned_cpus')})")
     if core_notice:
         print(f"Note: {core_notice}")
     choices = ["1", "5_ml", "2", "6_ld", "4", "3"]
@@ -1398,14 +1584,18 @@ def run_multichase_suite(user_request, cores=None):
     for index, choice in enumerate(choices, start=1):
         label = benchmark_engine.PROGRAMS[choice][0]
         print(f"\n[{index}/{len(choices)}] {label}")
+        task_t0 = time.time()
         try:
             rec = benchmark_engine.run_benchmark(choice, cores=resolved_cores)
             if rec is not None:
                 results.append(rec)
+                log_event("INFO", f"Task [{index}/{len(choices)}] '{label}' finished (status={rec.get('status')}, elapsed={time.time() - task_t0:.2f}s)")
             else:
                 results.append({"benchmark": benchmark_engine.PROGRAMS[choice][1], "benchmark_name": label, "status": "unavailable"})
+                log_event("WARN", f"Task [{index}/{len(choices)}] '{label}' unavailable (elapsed={time.time() - task_t0:.2f}s)")
         except Exception as exc:
             results.append({"benchmark": benchmark_engine.PROGRAMS[choice][1], "benchmark_name": label, "status": "failed", "error": str(exc)})
+            log_event("ERROR", f"Task [{index}/{len(choices)}] '{label}' failed ({type(exc).__name__}): {exc}")
 
     print("\n" + format_multichase_results_table(run_system_info, results))
 
@@ -1415,19 +1605,26 @@ def run_multichase_suite(user_request, cores=None):
     scorecard_path = None
     try:
         report_path = benchmark_engine.generate_report(open_browser=True)
+        log_event("INFO", f"Generated HTML report: {report_path}")
     except Exception as exc:
+        log_event("ERROR", f"HTML report generation failed: {exc}")
         print("HTML report generation failed:", exc)
     try:
         scorecard_path = scorecard_website.generate_scorecard_website(scorecard, open_browser=False)
+        log_event("INFO", f"Generated HTML scorecard: {scorecard_path}")
     except Exception as exc:
+        log_event("ERROR", f"HTML scorecard generation failed: {exc}")
         print("HTML scorecard generation failed:", exc)
 
     peer_export_path = None
     try:
         peer_export_path = laptop_comparison.export_local_peer_report(system_info=run_system_info, records=all_records)
+        log_event("INFO", f"Generated peer export: {peer_export_path}")
     except Exception as exc:
+        log_event("ERROR", f"Peer export generation failed: {exc}")
         print("Peer export generation failed:", exc)
 
+    log_event("INFO", f"Multichase suite finished (elapsed={time.time() - run_start:.2f}s)")
     _print_suite_completion_summary("GOOGLE MULTICHASE SUITE", results, run_start, scorecard, report_path, scorecard_path, peer_export_path=peer_export_path)
     return explain_results(user_request, results)
 
@@ -1443,6 +1640,7 @@ def run_full_suite(user_request, cores=None):
         run_system_info["pinned_cpus"] = benchmark_engine.pinned_cpu_mask(resolved_cores)
 
     print(f"\nRunning the complete available laptop benchmark suite on {resolved_cores} cores (CPUs {run_system_info.get('pinned_cpus') or 'unpinned'}).")
+    log_event("INFO", f"Full benchmark suite started (cores={resolved_cores}, pinned_cpus={run_system_info.get('pinned_cpus')})")
     if core_notice:
         print(f"Note: {core_notice}")
     print("CPU/RAM/disk/network tests run in WSL; Windows GPU benchmark runs without administrator access.")
@@ -1465,15 +1663,19 @@ def run_full_suite(user_request, cores=None):
 
     for index, (label, task) in enumerate(tasks, start=1):
         print(f"\n[{index}/{len(tasks)}] {label}")
+        task_t0 = time.time()
         try:
             result = task()
             if result is not None:
                 results.append(result)
+                log_event("INFO", f"Task [{index}/{len(tasks)}] '{label}' finished (status={result.get('status')}, elapsed={time.time() - task_t0:.2f}s)")
             else:
                 results.append({"benchmark_name": label, "status": "unavailable", "error": "No result returned"})
+                log_event("WARN", f"Task [{index}/{len(tasks)}] '{label}' unavailable (elapsed={time.time() - task_t0:.2f}s)")
         except Exception as exc:
             print(f"{label} could not complete: {type(exc).__name__}: {exc}")
             results.append({"benchmark_name": label, "status": "failed", "error": f"{type(exc).__name__}: {exc}"})
+            log_event("ERROR", f"Task [{index}/{len(tasks)}] '{label}' failed ({type(exc).__name__}): {exc}")
 
     print("\n" + format_multichase_results_table(run_system_info, results))
 
@@ -1491,12 +1693,16 @@ def run_full_suite(user_request, cores=None):
     scorecard_path = None
     try:
         report_path = benchmark_engine.generate_report(open_browser=True)
+        log_event("INFO", f"Generated HTML report: {report_path}")
     except Exception as exc:
+        log_event("ERROR", f"HTML report generation failed: {exc}")
         print("HTML report generation failed:", exc)
 
     try:
         scorecard_path = scorecard_website.generate_scorecard_website(scorecard, open_browser=False)
+        log_event("INFO", f"Generated HTML scorecard: {scorecard_path}")
     except Exception as exc:
+        log_event("ERROR", f"HTML scorecard generation failed: {exc}")
         print("HTML scorecard generation failed:", exc)
 
     diagnostics = performance_analysis.build_diagnostics(all_records)
@@ -1504,9 +1710,12 @@ def run_full_suite(user_request, cores=None):
     peer_export_path = None
     try:
         peer_export_path = laptop_comparison.export_local_peer_report(system_info=run_system_info, records=all_records)
+        log_event("INFO", f"Generated peer export: {peer_export_path}")
     except Exception as exc:
+        log_event("ERROR", f"Peer export generation failed: {exc}")
         print("Peer export generation failed:", exc)
 
+    log_event("INFO", f"Full benchmark suite finished (elapsed={time.time() - run_start:.2f}s)")
     _print_suite_completion_summary("FULL BENCHMARK SUITE", results, run_start, scorecard, report_path, scorecard_path, peer_export_path=peer_export_path)
 
     summary = {
@@ -1524,6 +1733,18 @@ def run_full_suite(user_request, cores=None):
 
 
 def _handle_action(user_input, action):
+    action_name = action.get("action")
+    action_t0 = time.time()
+    logger.info("Action dispatch started | action=%s | payload=%s", action_name, json.dumps(action, separators=(",", ":")))
+    try:
+        _dispatch_action(user_input, action)
+        logger.info("Action dispatch completed | action=%s | elapsed=%.2fs", action_name, time.time() - action_t0)
+    except Exception as exc:
+        logger.exception("Action dispatch failed | action=%s | elapsed=%.2fs | error=%s", action_name, time.time() - action_t0, exc)
+        raise
+
+
+def _dispatch_action(user_input, action):
     if action["action"] == "chat":
         print("\nAI:", action["response"])
 
@@ -1564,6 +1785,7 @@ def _handle_action(user_input, action):
         print(explanation)
 
     elif action["action"] == "system_info":
+<<<<<<< HEAD
         print("\nDetecting local system information...")
         system_info = add_ram_details(
             benchmark_engine.detect_system_info()
@@ -1571,9 +1793,24 @@ def _handle_action(user_input, action):
         print("\nDETECTED SYSTEM INFORMATION:")
         for key, value in system_info.items():
             print(f"- {key}: {value}")
+=======
+        focus = action.get("focus", "all")
+        system_info = benchmark_engine.detect_system_info()
+        if focus == "all":
+            print("\nDetecting local system information...")
+            print("\nDETECTED SYSTEM INFORMATION:")
+            for key, value in system_info.items():
+                print(f"- {key}: {value}")
+        else:
+            subset = _focused_system_info_subset(system_info, focus)
+            print(f"\nDETECTED {focus.upper()} SPECIFICATIONS:")
+            for key, value in subset.items():
+                print(f"- {key}: {value}")
+>>>>>>> 1414532 (log updated)
         explanation = explain_system_info(
             user_input,
-            system_info
+            system_info,
+            focus=focus,
         )
         print("\nSYSTEM INFORMATION ANALYSIS:")
         print(explanation)
@@ -1701,40 +1938,68 @@ def main():
     args = parser.parse_args()
 
     if args.full:
-        _handle_action("Run the full benchmark suite", {"action": "run_full_suite"})
+        _init_session_logging(mode="cli:--full")
+        try:
+            _handle_action("Run the full benchmark suite", {"action": "run_full_suite"})
+        finally:
+            _close_session_logging()
         return
     if args.multichase:
-        _handle_action("Run all Google Multichase tests", {"action": "run_multichase_suite"})
+        _init_session_logging(mode="cli:--multichase")
+        try:
+            _handle_action("Run all Google Multichase tests", {"action": "run_multichase_suite"})
+        finally:
+            _close_session_logging()
         return
     if args.compare_colleague:
-        _handle_action("Compare both files", {"action": "compare_laptops"})
+        _init_session_logging(mode="cli:--compare-colleague")
+        try:
+            _handle_action("Compare both files", {"action": "compare_laptops"})
+        finally:
+            _close_session_logging()
         return
     if args.report:
-        _handle_action("Launch the HTML report", {"action": "generate_report"})
+        _init_session_logging(mode="cli:--report")
+        try:
+            _handle_action("Launch the HTML report", {"action": "generate_report"})
+        finally:
+            _close_session_logging()
         return
     if args.scorecard:
-        _handle_action("Give me scorecard in HTML format", {"action": "performance_scorecard"})
+        _init_session_logging(mode="cli:--scorecard")
+        try:
+            _handle_action("Give me scorecard in HTML format", {"action": "performance_scorecard"})
+        finally:
+            _close_session_logging()
         return
     if args.gpu:
-        _handle_action("Detect GPU capabilities", {"action": "gpu_diagnostics"})
+        _init_session_logging(mode="cli:--gpu")
+        try:
+            _handle_action("Detect GPU capabilities", {"action": "gpu_diagnostics"})
+        finally:
+            _close_session_logging()
         return
 
+    log_path = _init_session_logging(mode="interactive")
     print("======================================")
     print("       AI BENCHMARK ASSISTANT")
     print("======================================")
     print("Connected model:", MODEL)
+    print("Log file       :", log_path)
     print(_quick_menu_text())
 
-    while True:
-        try:
-            user_input = input("\nYou: ").strip()
-        except EOFError:
-            print("\nExiting AI assistant.")
-            break
-        except KeyboardInterrupt:
-            print("\nCancelled. Type 'help' for options or 'exit' to quit.")
-            continue
+    try:
+        while True:
+            try:
+                user_input = input("\nYou: ").strip()
+            except EOFError:
+                print("\nExiting AI assistant.")
+                break
+            except KeyboardInterrupt:
+                print("\nCancelled. Type 'help' for options or 'exit' to quit.")
+                continue
 
+<<<<<<< HEAD
         if user_input.lower() in {"exit", "quit", "q"}:
             print("Exiting AI assistant.")
             break
@@ -1777,9 +2042,37 @@ def main():
             print("\nInterrupted current operation. Returning to prompt.")
         except json.JSONDecodeError:
             print("\nAI returned invalid JSON. Please try again.")
+=======
+            if user_input.lower() in {"exit", "quit", "q"}:
+                print("Exiting AI assistant.")
+                break
 
-        except Exception as error:
-            print("\nError:", error)
+            if not user_input:
+                continue
+
+            logger.info("User input received | text=%s", user_input)
+            try:
+                data = local_action_for_request(user_input)
+                route_source = "local"
+                if data is None:
+                    route_source = "ai"
+                    data = ask_ai(user_input)
+                action = validate_action(data)
+                logger.info("Request routed | source=%s | action=%s", route_source, json.dumps(action, separators=(",", ":")))
+                _handle_action(user_input, action)
+            except KeyboardInterrupt:
+                logger.warning("Operation interrupted by user (KeyboardInterrupt)")
+                print("\nInterrupted current operation. Returning to prompt.")
+            except json.JSONDecodeError:
+                logger.error("AI returned invalid JSON during intent routing")
+                print("\nAI returned invalid JSON. Please try again.")
+>>>>>>> 1414532 (log updated)
+
+            except Exception as error:
+                logger.exception("Unhandled error in interactive loop | error=%s", error)
+                print("\nError:", error)
+    finally:
+        _close_session_logging()
 
 if __name__ == "__main__":
     main()

@@ -13,6 +13,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+import logger_config
+
+logger = logger_config.get_logger(__name__)
+
 PROJECT_DIR = Path(__file__).resolve().parent
 POWERSHELL_SCRIPT = PROJECT_DIR / "windows_gpu_benchmark.ps1"
 RESULTS_FILE = PROJECT_DIR / "results.json"
@@ -68,17 +72,25 @@ def run_windows_gpu_benchmark(timeout_seconds: int = 30) -> dict[str, Any]:
         "powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive",
         "-ExecutionPolicy", "Bypass", "-File", _windows_path(POWERSHELL_SCRIPT),
     ]
+    logger.info("Executing Windows D3D11 GPU benchmark | script=%s", POWERSHELL_SCRIPT.name)
     completed = subprocess.run(command, capture_output=True, text=True,
                                timeout=max(10, min(int(timeout_seconds), 30)), check=False)
     if completed.returncode != 0:
+        logger.error("Windows GPU benchmark failed | rc=%s | stderr=%s", completed.returncode, (completed.stderr or "").strip()[:300])
         raise RuntimeError(f"Windows GPU benchmark failed: {(completed.stderr or completed.stdout)[-2000:]}")
     try:
         result = json.loads(completed.stdout.strip())
     except json.JSONDecodeError as exc:
+        logger.error("Windows GPU benchmark returned invalid JSON | error=%s", exc)
         raise RuntimeError(f"PowerShell returned invalid JSON: {completed.stdout[-2000:]}") from exc
     result.setdefault("timestamp", datetime.now(timezone.utc).isoformat())
     result["source"] = "Windows PowerShell invoked from WSL; no administrator elevation requested"
     _append_result(result)
+    logger.info(
+        "Windows GPU benchmark saved | status=%s | adapter=%s",
+        result.get("status"),
+        (result.get("metrics") or {}).get("adapter_name") or (result.get("gpu") or {}).get("Name"),
+    )
     return result
 
 

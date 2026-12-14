@@ -8,7 +8,10 @@ import re
 from pathlib import Path
 
 import agent as benchmark_engine
+import logger_config
 import performance_scoring
+
+logger = logger_config.get_logger(__name__)
 
 BASE_DIR = Path(__file__).resolve().parent
 PEER_REPORTS_DIR = BASE_DIR / "peer_reports"
@@ -1149,7 +1152,9 @@ def build_laptop_comparison(target: str = "all") -> dict:
 
     peers = [registry[k]["parser"](registry[k]["path"]) for k in selected_keys]
     if not peers:
+        logger.warning("Peer comparison found no matching reports | target=%s | registered=%s", target, list(registry.keys()))
         raise FileNotFoundError(f"No saved report file found for target '{target}'.")
+    logger.info("Built laptop comparison | target=%s | peers=%s | rows=%d", target_norm, [p["name"] for p in peers], 7)
 
     metric_specs = [
         ("memory_latency", "memory_latency", f"{local_m['memory_latency_ns']:.3f} ns" if local_m.get("memory_latency_ns") is not None else "Not measured", local_m.get("memory_latency_ns"), True, _command_str(latest.get("multichase"))),
@@ -1421,6 +1426,8 @@ def export_local_peer_report(system_info: dict | None = None, records: list | No
             "pinned_cpus": sys_info.get("pinned_cpus"),
             "windows_ram": f"{sys_info['windows_ram_gb']:.2f} GB" if sys_info.get("windows_ram_gb") is not None else None,
             "wsl_ram": f"{sys_info['memory_gb']:.2f} GB" if sys_info.get("memory_gb") is not None else None,
+            "ram_make": sys_info.get("ram_make"),
+            "ram_details": benchmark_engine.format_ram_details(sys_info),
             "os_version": benchmark_engine.format_os_version(sys_info),
             "windows_os": sys_info.get("windows_os"),
             "windows_os_version": sys_info.get("windows_os_version"),
@@ -1446,4 +1453,5 @@ def export_local_peer_report(system_info: dict | None = None, records: list | No
         },
     }
     target_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    logger.info("Exported local peer report | path=%s | multichase_tests=%d", target_path, len(exported_results))
     return target_path
