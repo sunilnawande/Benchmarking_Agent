@@ -720,16 +720,13 @@ def validate_action(data):
         return data
 
     if action == "system_info":
-<<<<<<< HEAD
         return {"action": "system_info"}
     if action == "ram_diagnostics":
         return {"action": "ram_diagnostics"}
-=======
         focus = str(data.get("focus") or "all").strip().lower()
         if focus not in {"all", "ram", "cpu", "os", "kernel", "compiler"}:
             focus = "all"
         return {"action": "system_info", "focus": focus}
->>>>>>> 1414532 (log updated)
 
     if action == "show_history":
 
@@ -1474,12 +1471,9 @@ def format_multichase_results_table(system_info, records):
         f"Kernel Version : {kernel_version}",
         f"Compiler       : {compiler}",
         f"Win / WSL RAM  : {win_ram} / {wsl_ram}",
-<<<<<<< HEAD
         f"RAM Make       : {system_info.get('ram_make', 'Unknown')}",
         f"RAM Datasheet  : {system_info.get('ram_datasheet_url', 'Not Available')}",
-=======
         f"RAM Hardware   : {ram_hardware}",
->>>>>>> 1414532 (log updated)
         f"Cores / Threads: {cores_threads} (Host) | Test Cap: {cap_label}",
         "",
         "BENCHMARK RESULTS",
@@ -1785,7 +1779,6 @@ def _dispatch_action(user_input, action):
         print(explanation)
 
     elif action["action"] == "system_info":
-<<<<<<< HEAD
         print("\nDetecting local system information...")
         system_info = add_ram_details(
             benchmark_engine.detect_system_info()
@@ -1793,7 +1786,6 @@ def _dispatch_action(user_input, action):
         print("\nDETECTED SYSTEM INFORMATION:")
         for key, value in system_info.items():
             print(f"- {key}: {value}")
-=======
         focus = action.get("focus", "all")
         system_info = benchmark_engine.detect_system_info()
         if focus == "all":
@@ -1806,7 +1798,6 @@ def _dispatch_action(user_input, action):
             print(f"\nDETECTED {focus.upper()} SPECIFICATIONS:")
             for key, value in subset.items():
                 print(f"- {key}: {value}")
->>>>>>> 1414532 (log updated)
         explanation = explain_system_info(
             user_input,
             system_info,
@@ -1992,57 +1983,15 @@ def main():
         while True:
             try:
                 user_input = input("\nYou: ").strip()
+
             except EOFError:
                 print("\nExiting AI assistant.")
                 break
+
             except KeyboardInterrupt:
                 print("\nCancelled. Type 'help' for options or 'exit' to quit.")
                 continue
 
-<<<<<<< HEAD
-        if user_input.lower() in {"exit", "quit", "q"}:
-            print("Exiting AI assistant.")
-            break
-        
-        if not user_input:
-            continue
-
-        
-        try:
-            
-            if any(phrase in user_input.lower() for phrase in (
-                "ram info",
-                "ram information",
-                "ram datasheet",
-                "ram manufacturer",
-                "ram specifications",
-                "ram details",
-                "ram make",
-                "ram model",
-                "ram specs",
-                "memory info",
-                "memory information",
-                "memory specifications",
-                "memory manufacturer",
-                "memory details",
-                "memory specs",
-                "which ram",
-                "ram brand"
-            )):
-                show_ram_info()
-                continue
-
-
-            data = local_action_for_request(user_input)
-            if data is None:
-                data = ask_ai(user_input)
-            action = validate_action(data)
-            _handle_action(user_input, action)
-        except KeyboardInterrupt:
-            print("\nInterrupted current operation. Returning to prompt.")
-        except json.JSONDecodeError:
-            print("\nAI returned invalid JSON. Please try again.")
-=======
             if user_input.lower() in {"exit", "quit", "q"}:
                 print("Exiting AI assistant.")
                 break
@@ -2051,28 +2000,94 @@ def main():
                 continue
 
             logger.info("User input received | text=%s", user_input)
+
             try:
+                # RAM diagnostics
+                if any(phrase in user_input.lower() for phrase in (
+                    "ram info",
+                    "ram information",
+                    "ram datasheet",
+                    "ram manufacturer",
+                    "ram specifications",
+                    "ram details",
+                    "ram make",
+                    "ram model",
+                    "ram specs",
+                    "memory info",
+                    "memory information",
+                    "memory specifications",
+                    "memory manufacturer",
+                    "memory details",
+                    "memory specs",
+                    "which ram",
+                    "ram brand",
+                    "which company manufactured my ram",
+                    "which memory module",
+                    "make of ram",
+                    "ram speed",
+                    "ram capacity",
+                    "ram type",
+                    "memory module",
+                    "manufacturer of ram",
+                    "datasheet of ram",
+                )):
+                    logger.info(
+                        "Request routed | source=local | action=ram_diagnostics"
+                    )
+
+                    show_ram_info()
+
+                    logger.info("RAM diagnostics completed")
+                    continue
+
+                # Local command routing
                 data = local_action_for_request(user_input)
                 route_source = "local"
+
+                # AI routing
                 if data is None:
                     route_source = "ai"
                     data = ask_ai(user_input)
+
+                # Validate action
                 action = validate_action(data)
-                logger.info("Request routed | source=%s | action=%s", route_source, json.dumps(action, separators=(",", ":")))
+
+                # Log selected action
+                logger.info(
+                    "Request routed | source=%s | action=%s",
+                    route_source,
+                    json.dumps(action, separators=(",", ":"))
+                )
+
+                # Execute action
                 _handle_action(user_input, action)
+
             except KeyboardInterrupt:
-                logger.warning("Operation interrupted by user (KeyboardInterrupt)")
-                print("\nInterrupted current operation. Returning to prompt.")
+                logger.warning(
+                    "Operation interrupted by user (KeyboardInterrupt)"
+                )
+                print(
+                    "\nInterrupted current operation. Returning to prompt."
+                )
+
             except json.JSONDecodeError:
-                logger.error("AI returned invalid JSON during intent routing")
-                print("\nAI returned invalid JSON. Please try again.")
->>>>>>> 1414532 (log updated)
+                logger.error(
+                    "AI returned invalid JSON during intent routing"
+                )
+                print(
+                    "\nAI returned invalid JSON. Please try again."
+                )
 
             except Exception as error:
-                logger.exception("Unhandled error in interactive loop | error=%s", error)
+                logger.exception(
+                    "Unhandled error in interactive loop | error=%s",
+                    error
+                )
                 print("\nError:", error)
+
     finally:
         _close_session_logging()
+
 
 if __name__ == "__main__":
     main()

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-14 11:03:50 IST",
+  "generated_at": "2026-12-14 12:35:52 IST",
   "system": {
     "hostname": "DESKTOP-AUCGNLA",
     "manufacturer": "LENOVO",
@@ -11,6 +11,8 @@
     "pinned_cpus": "0-3",
     "windows_ram": "14.78 GB",
     "wsl_ram": "7.15 GB",
+    "ram_make": "Ramaxel Technology",
+    "ram_details": "16 GB (1 module) Ramaxel Technology DDR5 @ 4800 MT/s (RMSB3410HA88IBF-5600)",
     "os_version": "Ubuntu 26.04.1 LTS | Microsoft Windows 11 Pro (10.0.26300)",
     "windows_os": "Microsoft Windows 11 Pro",
     "windows_os_version": "10.0.26300",
@@ -29,8 +31,8 @@
       "command": "./multichase -m 256m -s 64 -n 5 -a",
       "pinned_cpus": "0-3",
       "benchmark_cores": 4,
-      "result": "80.755 ns",
-      "elapsed_sec": 4.11,
+      "result": "82.089 ns",
+      "elapsed_sec": 4.17,
       "status": "SUCCESS"
     },
     {
@@ -39,8 +41,8 @@
       "command": "./multiload -c simple -m 256m -s 64 -n 2 -a",
       "pinned_cpus": "0-3",
       "benchmark_cores": 4,
-      "result": "80.718 ns",
-      "elapsed_sec": 10.74,
+      "result": "83.842 ns",
+      "elapsed_sec": 10.76,
       "status": "SUCCESS"
     },
     {
@@ -49,7 +51,7 @@
       "command": "./multiload -l stream-sum -m 256m -t 2 -n 2",
       "pinned_cpus": "0-3",
       "benchmark_cores": 4,
-      "result": "23505.00 MiB/s",
+      "result": "25414.00 MiB/s",
       "elapsed_sec": 10.76,
       "status": "SUCCESS"
     },
@@ -59,7 +61,7 @@
       "command": "./multiload -c chaseload -l stream-sum -m 256m -t 2 -n 2 -a",
       "pinned_cpus": "0-3",
       "benchmark_cores": 4,
-      "result": "128.598 ns latency | 14546.00 MiB/s load",
+      "result": "127.807 ns latency | 15228.00 MiB/s load",
       "elapsed_sec": 10.63,
       "status": "SUCCESS"
     },
@@ -69,7 +71,7 @@
       "command": "./fairness -n 5",
       "pinned_cpus": "0-3",
       "benchmark_cores": 4,
-      "result": "Unrelaxed 83.700 ns | Relaxed 103.520 ns",
+      "result": "Unrelaxed 83.640 ns | Relaxed 103.960 ns",
       "elapsed_sec": 6.02,
       "status": "SUCCESS"
     },
@@ -79,20 +81,20 @@
       "command": "./pingpong -u",
       "pinned_cpus": "0-3",
       "benchmark_cores": 4,
-      "result": "Avg 206.217 ns (min 201.800, max 212.000)",
-      "elapsed_sec": 7.51,
+      "result": "Avg 209.333 ns (min 201.800, max 223.400)",
+      "elapsed_sec": 7.52,
       "status": "SUCCESS"
     }
   ],
   "extra_benchmarks": {
-    "cpu_single_events_per_second": 1013.82,
-    "cpu_multi_events_per_second": 2927.48,
+    "cpu_single_events_per_second": 1019.42,
+    "cpu_multi_events_per_second": 3021.76,
     "cpu_multi_threads": 4,
-    "disk_sequential_read_mib_s": 389.1,
-    "disk_sequential_write_mib_s": 345.0,
-    "network_latency_ms": 370.284,
-    "gpu_compute_gflops": 602.2,
-    "gpu_readback_mib_s": 5451.1,
-    "overall_score": 72.9
+    "disk_sequential_read_mib_s": 323.2,
+    "disk_sequential_write_mib_s": 310.3,
+    "network_latency_ms": 18.45,
+    "gpu_compute_gflops": 805.8,
+    "gpu_readback_mib_s": 5520,
+    "overall_score": 72.6
   }
 }
