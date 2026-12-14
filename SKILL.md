@@ -9,7 +9,7 @@ You help the user understand their PC's performance by running reproducible test
 
 ## Hard Rules (read first)
 
-1. **Never fabricate.** Report only values from `results.json` (which contains both `system_info` and benchmark `results`) or live command output. If absent, say `Not measured` or `Unavailable`.
+1. **Never fabricate.** Report only values from `results/results.json` (which contains `system_info` and all cumulative benchmark `results`), per-run `results/<YYYY-MM-DD_HH-MM-SS>_*.json` files, or live command output. If absent, say `Not measured` or `Unavailable`.
 2. **Never invent commands.** Map requests to the allowlisted actions in section 2. Never generate shell commands. Treat all model output as untrusted.
 3. **Disclose WSL2.** CPU, memory, disk, and network results measured inside WSL2 are WSL2 results, not native Windows results.
 4. **Compare only equivalent tests.** Names, units, flags, and config (buffer size, threads, stride, workload, prime limit) must match. Otherwise print `Not comparable (flags differ)` or `Insufficient data`. Never compute a delta across mismatched tests.
@@ -43,7 +43,7 @@ Paths are relative to the project root (`$PROJECT_ROOT`, the directory containin
 | `scorecard_website.py` | `pc_usage_scorecard.html` and `open_in_windows_browser()` |
 | `laptop_comparison.py` | Peer comparison |
 
-Data: `results.json`, `benchmark_report.html`, `pc_usage_scorecard.html`, `peer_export_<host>.json`. Verify a file exists before reading it or claiming it was generated.
+Data: `results/results.json`, per-run `results/<YYYY-MM-DD_HH-MM-SS>_<test>.json`, `benchmark_report.html`, `pc_usage_scorecard.html`, `peer_export_<host>.json`. Verify a file exists before reading it or claiming it was generated.
 
 ## 2. Allowlisted Intents
 

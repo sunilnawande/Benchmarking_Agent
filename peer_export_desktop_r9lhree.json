@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-14 11:28:38 IST",
+  "generated_at": "2026-12-14 13:43:38 IST",
   "system": {
     "hostname": "DESKTOP-R9LHREE",
     "manufacturer": "LENOVO",
@@ -31,8 +31,8 @@
       "command": "./multichase -m 256m -s 64 -n 5 -a",
       "pinned_cpus": "0-3",
       "benchmark_cores": 4,
-      "result": "96.168 ns",
-      "elapsed_sec": 4.08,
+      "result": "93.807 ns",
+      "elapsed_sec": 4.06,
       "status": "SUCCESS"
     },
     {
@@ -41,8 +41,8 @@
       "command": "./multiload -c simple -m 256m -s 64 -n 2 -a",
       "pinned_cpus": "0-3",
       "benchmark_cores": 4,
-      "result": "95.405 ns",
-      "elapsed_sec": 10.69,
+      "result": "93.057 ns",
+      "elapsed_sec": 10.68,
       "status": "SUCCESS"
     },
     {
@@ -51,8 +51,8 @@
       "command": "./multiload -l stream-sum -m 256m -t 2 -n 2",
       "pinned_cpus": "0-3",
       "benchmark_cores": 4,
-      "result": "23191.00 MiB/s",
-      "elapsed_sec": 10.67,
+      "result": "26591.00 MiB/s",
+      "elapsed_sec": 10.6,
       "status": "SUCCESS"
     },
     {
@@ -61,8 +61,8 @@
       "command": "./multiload -c chaseload -l stream-sum -m 256m -t 2 -n 2 -a",
       "pinned_cpus": "0-3",
       "benchmark_cores": 4,
-      "result": "140.900 ns latency | 12626.00 MiB/s load",
-      "elapsed_sec": 10.58,
+      "result": "138.303 ns latency | 14450.00 MiB/s load",
+      "elapsed_sec": 10.53,
       "status": "SUCCESS"
     },
     {
@@ -71,7 +71,7 @@
       "command": "./fairness -n 5",
       "pinned_cpus": "0-3",
       "benchmark_cores": 4,
-      "result": "Unrelaxed 111.960 ns | Relaxed 150.960 ns",
+      "result": "Unrelaxed 109.440 ns | Relaxed 152.240 ns",
       "elapsed_sec": 6.01,
       "status": "SUCCESS"
     },
@@ -81,20 +81,20 @@
       "command": "./pingpong -u",
       "pinned_cpus": "0-3",
       "benchmark_cores": 4,
-      "result": "Avg 297.000 ns (min 284.300, max 312.700)",
-      "elapsed_sec": 7.57,
+      "result": "Avg 270.050 ns (min 266.200, max 272.000)",
+      "elapsed_sec": 7.52,
       "status": "SUCCESS"
     }
   ],
   "extra_benchmarks": {
-    "cpu_single_events_per_second": 756.59,
-    "cpu_multi_events_per_second": 2158.59,
+    "cpu_single_events_per_second": 809.39,
+    "cpu_multi_events_per_second": 2805.65,
     "cpu_multi_threads": 4,
-    "disk_sequential_read_mib_s": 695.7,
-    "disk_sequential_write_mib_s": 487.6,
-    "network_latency_ms": 661.16,
-    "gpu_compute_gflops": 316.8,
-    "gpu_readback_mib_s": 6427.3,
-    "overall_score": 63.5
+    "disk_sequential_read_mib_s": 664.9,
+    "disk_sequential_write_mib_s": 562.6,
+    "network_latency_ms": 11.213,
+    "gpu_compute_gflops": 644.3,
+    "gpu_readback_mib_s": 10410.6,
+    "overall_score": 74.7
   }
 }

@@ -19,7 +19,8 @@ logger = logger_config.get_logger(__name__)
 
 PROJECT_DIR = Path(__file__).resolve().parent
 POWERSHELL_SCRIPT = PROJECT_DIR / "windows_gpu_benchmark.ps1"
-RESULTS_FILE = PROJECT_DIR / "results.json"
+RESULTS_DIR = PROJECT_DIR / "results"
+RESULTS_FILE = RESULTS_DIR / "results.json"
 
 
 def _windows_path(path: Path) -> str:
@@ -30,7 +31,15 @@ def _windows_path(path: Path) -> str:
     return completed.stdout.strip()
 
 
-def _append_result(record: dict[str, Any]) -> None:
+def _append_result(record: dict[str, Any]) -> Path:
+    try:
+        import agent as benchmark_engine
+        saved_run_path = benchmark_engine.save_record(record)
+        return saved_run_path or RESULTS_FILE
+    except ImportError:
+        pass
+
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     if RESULTS_FILE.exists():
         try:
             payload = json.loads(RESULTS_FILE.read_text(encoding="utf-8"))
@@ -53,7 +62,7 @@ def _append_result(record: dict[str, Any]) -> None:
             temp_file = RESULTS_FILE.with_suffix(".json.tmp")
             temp_file.write_text(json.dumps(payload, indent=2), encoding="utf-8")
             temp_file.replace(RESULTS_FILE)
-            return
+            return RESULTS_FILE
         else:
             raise RuntimeError("results.json must contain a JSON object or list; refusing to overwrite it.")
     else:
@@ -62,6 +71,7 @@ def _append_result(record: dict[str, Any]) -> None:
     temp_file = RESULTS_FILE.with_suffix(".json.tmp")
     temp_file.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     temp_file.replace(RESULTS_FILE)
+    return RESULTS_FILE
 
 
 def run_windows_gpu_benchmark(timeout_seconds: int = 30) -> dict[str, Any]:

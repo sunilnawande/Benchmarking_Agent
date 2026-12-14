@@ -88,16 +88,16 @@ def _fmt_precise(value, digits=3, suffix=""):
 
 
 def _load_system_info():
-    results_file = BASE_DIR / "results.json"
-    if results_file.is_file():
-        try:
-            data = json.loads(results_file.read_text(encoding="utf-8"))
-            if isinstance(data, dict):
-                sys_data = data.get("system_info") or data.get("system")
-                if isinstance(sys_data, dict) and sys_data:
-                    return sys_data
-        except Exception:
-            pass
+    for results_file in (BASE_DIR / "results" / "results.json", BASE_DIR / "results.json"):
+        if results_file.is_file():
+            try:
+                data = json.loads(results_file.read_text(encoding="utf-8"))
+                if isinstance(data, dict):
+                    sys_data = data.get("system_info") or data.get("system")
+                    if isinstance(sys_data, dict) and sys_data:
+                        return sys_data
+            except Exception:
+                pass
     sys_file = BASE_DIR / "system_info.json"
     if not sys_file.is_file():
         return {}

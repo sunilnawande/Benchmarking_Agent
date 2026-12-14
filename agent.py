@@ -101,10 +101,16 @@ def ensure_multichase_built():
 
 BENCH_DIR = _resolve_bench_dir()
 
-RESULTS_FILE = BASE_DIR / "results.json"
+RESULTS_DIR = BASE_DIR / "results"
+RESULTS_FILE = RESULTS_DIR / "results.json"
+LEGACY_RESULTS_FILE = BASE_DIR / "results.json"
 SYSTEM_FILE = BASE_DIR / "system_info.json"
 REPORT_FILE = BASE_DIR / "benchmark_report.html"
 IST = timezone(timedelta(hours=5, minutes=30), "IST")
+
+_ACTIVE_RUN_FILE: Path | None = None
+_ACTIVE_RUN_LABEL: str | None = None
+_ACTIVE_RUN_STARTED: str | None = None
 
 
 def resolve_benchmark_cores(requested_cores=None, logical_cpus=None):
@@ -430,14 +436,15 @@ def format_kernel_version(sys_info):
 
 
 def _load_results_document():
-    """Load unified {system_info, results} document from results.json (migrating legacy formats)."""
+    """Load unified {system_info, results} document from results/results.json (migrating legacy paths)."""
     records = []
     system_info = {}
     extra = {}
 
-    if RESULTS_FILE.exists():
+    source_file = RESULTS_FILE if RESULTS_FILE.exists() else (LEGACY_RESULTS_FILE if LEGACY_RESULTS_FILE.exists() else None)
+    if source_file is not None:
         try:
-            data = json.loads(RESULTS_FILE.read_text(encoding="utf-8"))
+            data = json.loads(source_file.read_text(encoding="utf-8"))
         except (json.JSONDecodeError, OSError):
             print("Warning: Existing results.json could not be read (malformed JSON).")
             data = []
@@ -471,7 +478,8 @@ def _load_results_document():
 
 
 def _save_results_document(doc):
-    """Persist unified {system_info, results} document to results.json atomically."""
+    """Persist unified {system_info, results} document to results/results.json atomically."""
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     payload = {
         "system_info": doc.get("system_info") if isinstance(doc.get("system_info"), dict) else {},
         "results": doc.get("results") if isinstance(doc.get("results"), list) else [],
@@ -482,6 +490,12 @@ def _save_results_document(doc):
     temp_file = RESULTS_FILE.with_suffix(".json.tmp")
     temp_file.write_text(json.dumps(payload, indent=4), encoding="utf-8")
     temp_file.replace(RESULTS_FILE)
+    if LEGACY_RESULTS_FILE.exists() and LEGACY_RESULTS_FILE.resolve() != RESULTS_FILE.resolve():
+        try:
+            LEGACY_RESULTS_FILE.unlink()
+            logger.info("Migrated legacy root results.json to %s", RESULTS_FILE)
+        except OSError:
+            pass
 
 
 def get_system_info():
@@ -613,11 +627,89 @@ def load_data():
     return _load_results_document()["results"]
 
 
-def save_record(record):
+def _make_run_file_path(label="benchmark", when=None):
+    """Build a unique timestamped JSON file path inside results/ for a benchmark run."""
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    dt = when or datetime.now(IST)
+    stamp = dt.strftime("%Y-%m-%d_%H-%M-%S")
+    slug = re.sub(r"[^a-z0-9]+", "_", str(label or "benchmark").lower()).strip("_") or "benchmark"
+    candidate = RESULTS_DIR / f"{stamp}_{slug}.json"
+    counter = 2
+    while candidate.exists() or candidate == RESULTS_FILE:
+        candidate = RESULTS_DIR / f"{stamp}_{slug}_{counter}.json"
+        counter += 1
+    return candidate
 
-    if RESULTS_FILE.exists():
+
+def start_run_session(label="benchmark"):
+    """Open a timestamped run file in results/ so all tests in a suite share one run JSON."""
+    global _ACTIVE_RUN_FILE, _ACTIVE_RUN_LABEL, _ACTIVE_RUN_STARTED
+    now = datetime.now(IST)
+    _ACTIVE_RUN_FILE = _make_run_file_path(label=label, when=now)
+    _ACTIVE_RUN_LABEL = str(label or "benchmark")
+    _ACTIVE_RUN_STARTED = now.isoformat(timespec="seconds")
+    logger.info("Opened per-run result file | label=%s | path=%s", _ACTIVE_RUN_LABEL, _ACTIVE_RUN_FILE)
+    return _ACTIVE_RUN_FILE
+
+
+def end_run_session():
+    """Close the active timestamped run file context and return its path."""
+    global _ACTIVE_RUN_FILE, _ACTIVE_RUN_LABEL, _ACTIVE_RUN_STARTED
+    closed_path = _ACTIVE_RUN_FILE
+    if closed_path is not None:
+        logger.info("Closed per-run result file | path=%s", closed_path)
+    _ACTIVE_RUN_FILE = None
+    _ACTIVE_RUN_LABEL = None
+    _ACTIVE_RUN_STARTED = None
+    return closed_path
+
+
+def _save_run_snapshot(record, doc):
+    """Write the record into either the active suite run file or a new standalone timestamped JSON."""
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    sys_info = doc.get("system_info") if isinstance(doc.get("system_info"), dict) else {}
+
+    if _ACTIVE_RUN_FILE is not None:
+        target = _ACTIVE_RUN_FILE
+        if target.exists():
+            try:
+                run_doc = json.loads(target.read_text(encoding="utf-8"))
+                if not isinstance(run_doc, dict):
+                    run_doc = {}
+            except (json.JSONDecodeError, OSError):
+                run_doc = {}
+        else:
+            run_doc = {}
+        run_results = run_doc.get("results") if isinstance(run_doc.get("results"), list) else []
+        run_results.append(record)
+        payload = {
+            "run_label": run_doc.get("run_label") or _ACTIVE_RUN_LABEL or "suite",
+            "started_at": run_doc.get("started_at") or _ACTIVE_RUN_STARTED or datetime.now(IST).isoformat(timespec="seconds"),
+            "updated_at": datetime.now(IST).isoformat(timespec="seconds"),
+            "system_info": sys_info,
+            "results": run_results,
+        }
+    else:
+        label = record.get("benchmark") or record.get("benchmark_name") or "benchmark"
+        target = _make_run_file_path(label=label)
+        payload = {
+            "created_at": datetime.now(IST).isoformat(timespec="seconds"),
+            "system_info": sys_info,
+            "results": [record],
+        }
+
+    temp_file = target.with_suffix(".json.tmp")
+    temp_file.write_text(json.dumps(payload, indent=4), encoding="utf-8")
+    temp_file.replace(target)
+    logger.info("Saved timestamped run JSON | path=%s | benchmark=%s", target, record.get("benchmark"))
+    return target
+
+
+def save_record(record):
+    source_file = RESULTS_FILE if RESULTS_FILE.exists() else (LEGACY_RESULTS_FILE if LEGACY_RESULTS_FILE.exists() else None)
+    if source_file is not None:
         try:
-            raw = json.loads(RESULTS_FILE.read_text(encoding="utf-8"))
+            raw = json.loads(source_file.read_text(encoding="utf-8"))
             if not isinstance(raw, (list, dict)):
                 raise ValueError("Unexpected results.json root type")
         except (json.JSONDecodeError, OSError, ValueError):
@@ -632,6 +724,7 @@ def save_record(record):
 
     doc["results"].append(record)
     _save_results_document(doc)
+    return _save_run_snapshot(record, doc)
 
 
 def get_all_records():
@@ -1026,9 +1119,12 @@ def run_benchmark(choice, batch_id=None, repetition=None, cores=None):
 # ==================================================
 
 def run_all_benchmarks():
-
-    for choice in PROGRAMS:
-        run_benchmark(choice)
+    start_run_session("multichase_all")
+    try:
+        for choice in PROGRAMS:
+            run_benchmark(choice)
+    finally:
+        end_run_session()
 
 
 # ==================================================
@@ -1061,16 +1157,19 @@ def run_repeated_test():
     batch_id = str(uuid.uuid4())[:8]
 
     print("\nRepeated test batch:", batch_id)
+    start_run_session(f"repeated_{PROGRAMS[choice][1]}")
+    try:
+        for number in range(1, count + 1):
 
-    for number in range(1, count + 1):
+            print(f"\nRepetition {number} of {count}")
 
-        print(f"\nRepetition {number} of {count}")
-
-        run_benchmark(
-            choice,
-            batch_id,
-            number,
-        )
+            run_benchmark(
+                choice,
+                batch_id,
+                number,
+            )
+    finally:
+        end_run_session()
 
     print("\nRepeated test completed.")
     show_repeatability(batch_id)

@@ -1521,7 +1521,7 @@ def _verify_freshness(file_path, run_start):
     return False, f"Stale - not updated in this run ({p})"
 
 
-def _print_suite_completion_summary(title, results, run_start, scorecard, report_path, scorecard_path, peer_export_path=None):
+def _print_suite_completion_summary(title, results, run_start, scorecard, report_path, scorecard_path, peer_export_path=None, run_file=None):
     completed = sum(1 for r in results if r.get("status") in {"success", "detected_not_benchmarked"})
     failed = sum(1 for r in results if r.get("status") in {"failed", "timeout"})
     skipped = sum(1 for r in results if r.get("status") in {"unavailable", "skipped"})
@@ -1537,6 +1537,9 @@ def _print_suite_completion_summary(title, results, run_start, scorecard, report
     print(f"{title} SUMMARY ({run_status})")
     print("=" * 80)
     print(f"Tasks         : {completed} completed, {failed} failed, {skipped} skipped | Total runtime: {elapsed:.2f}s")
+    if run_file:
+        print(f"Run JSON      : {run_file}")
+    print(f"All Results   : {benchmark_engine.RESULTS_FILE}")
     print(f"Report HTML   : {report_msg}")
     print(f"Scorecard HTML: {sc_msg}")
     if peer_export_path:
@@ -1576,21 +1579,25 @@ def run_multichase_suite(user_request, cores=None):
         print(f"Note: {core_notice}")
     choices = ["1", "5_ml", "2", "6_ld", "4", "3"]
     results = []
-    for index, choice in enumerate(choices, start=1):
-        label = benchmark_engine.PROGRAMS[choice][0]
-        print(f"\n[{index}/{len(choices)}] {label}")
-        task_t0 = time.time()
-        try:
-            rec = benchmark_engine.run_benchmark(choice, cores=resolved_cores)
-            if rec is not None:
-                results.append(rec)
-                log_event("INFO", f"Task [{index}/{len(choices)}] '{label}' finished (status={rec.get('status')}, elapsed={time.time() - task_t0:.2f}s)")
-            else:
-                results.append({"benchmark": benchmark_engine.PROGRAMS[choice][1], "benchmark_name": label, "status": "unavailable"})
-                log_event("WARN", f"Task [{index}/{len(choices)}] '{label}' unavailable (elapsed={time.time() - task_t0:.2f}s)")
-        except Exception as exc:
-            results.append({"benchmark": benchmark_engine.PROGRAMS[choice][1], "benchmark_name": label, "status": "failed", "error": str(exc)})
-            log_event("ERROR", f"Task [{index}/{len(choices)}] '{label}' failed ({type(exc).__name__}): {exc}")
+    run_file = benchmark_engine.start_run_session("multichase_suite")
+    try:
+        for index, choice in enumerate(choices, start=1):
+            label = benchmark_engine.PROGRAMS[choice][0]
+            print(f"\n[{index}/{len(choices)}] {label}")
+            task_t0 = time.time()
+            try:
+                rec = benchmark_engine.run_benchmark(choice, cores=resolved_cores)
+                if rec is not None:
+                    results.append(rec)
+                    log_event("INFO", f"Task [{index}/{len(choices)}] '{label}' finished (status={rec.get('status')}, elapsed={time.time() - task_t0:.2f}s)")
+                else:
+                    results.append({"benchmark": benchmark_engine.PROGRAMS[choice][1], "benchmark_name": label, "status": "unavailable"})
+                    log_event("WARN", f"Task [{index}/{len(choices)}] '{label}' unavailable (elapsed={time.time() - task_t0:.2f}s)")
+            except Exception as exc:
+                results.append({"benchmark": benchmark_engine.PROGRAMS[choice][1], "benchmark_name": label, "status": "failed", "error": str(exc)})
+                log_event("ERROR", f"Task [{index}/{len(choices)}] '{label}' failed ({type(exc).__name__}): {exc}")
+    finally:
+        benchmark_engine.end_run_session()
 
     print("\n" + format_multichase_results_table(run_system_info, results))
 
@@ -1620,7 +1627,7 @@ def run_multichase_suite(user_request, cores=None):
         print("Peer export generation failed:", exc)
 
     log_event("INFO", f"Multichase suite finished (elapsed={time.time() - run_start:.2f}s)")
-    _print_suite_completion_summary("GOOGLE MULTICHASE SUITE", results, run_start, scorecard, report_path, scorecard_path, peer_export_path=peer_export_path)
+    _print_suite_completion_summary("GOOGLE MULTICHASE SUITE", results, run_start, scorecard, report_path, scorecard_path, peer_export_path=peer_export_path, run_file=run_file)
     return explain_results(user_request, results)
 
 
@@ -1656,21 +1663,25 @@ def run_full_suite(user_request, cores=None):
         ("Windows Direct3D 11 GPU compute benchmark", lambda: windows_gpu_benchmark.run_windows_gpu_benchmark()),
     ]
 
-    for index, (label, task) in enumerate(tasks, start=1):
-        print(f"\n[{index}/{len(tasks)}] {label}")
-        task_t0 = time.time()
-        try:
-            result = task()
-            if result is not None:
-                results.append(result)
-                log_event("INFO", f"Task [{index}/{len(tasks)}] '{label}' finished (status={result.get('status')}, elapsed={time.time() - task_t0:.2f}s)")
-            else:
-                results.append({"benchmark_name": label, "status": "unavailable", "error": "No result returned"})
-                log_event("WARN", f"Task [{index}/{len(tasks)}] '{label}' unavailable (elapsed={time.time() - task_t0:.2f}s)")
-        except Exception as exc:
-            print(f"{label} could not complete: {type(exc).__name__}: {exc}")
-            results.append({"benchmark_name": label, "status": "failed", "error": f"{type(exc).__name__}: {exc}"})
-            log_event("ERROR", f"Task [{index}/{len(tasks)}] '{label}' failed ({type(exc).__name__}): {exc}")
+    run_file = benchmark_engine.start_run_session("full_suite")
+    try:
+        for index, (label, task) in enumerate(tasks, start=1):
+            print(f"\n[{index}/{len(tasks)}] {label}")
+            task_t0 = time.time()
+            try:
+                result = task()
+                if result is not None:
+                    results.append(result)
+                    log_event("INFO", f"Task [{index}/{len(tasks)}] '{label}' finished (status={result.get('status')}, elapsed={time.time() - task_t0:.2f}s)")
+                else:
+                    results.append({"benchmark_name": label, "status": "unavailable", "error": "No result returned"})
+                    log_event("WARN", f"Task [{index}/{len(tasks)}] '{label}' unavailable (elapsed={time.time() - task_t0:.2f}s)")
+            except Exception as exc:
+                print(f"{label} could not complete: {type(exc).__name__}: {exc}")
+                results.append({"benchmark_name": label, "status": "failed", "error": f"{type(exc).__name__}: {exc}"})
+                log_event("ERROR", f"Task [{index}/{len(tasks)}] '{label}' failed ({type(exc).__name__}): {exc}")
+    finally:
+        benchmark_engine.end_run_session()
 
     print("\n" + format_multichase_results_table(run_system_info, results))
 
@@ -1711,7 +1722,7 @@ def run_full_suite(user_request, cores=None):
         print("Peer export generation failed:", exc)
 
     log_event("INFO", f"Full benchmark suite finished (elapsed={time.time() - run_start:.2f}s)")
-    _print_suite_completion_summary("FULL BENCHMARK SUITE", results, run_start, scorecard, report_path, scorecard_path, peer_export_path=peer_export_path)
+    _print_suite_completion_summary("FULL BENCHMARK SUITE", results, run_start, scorecard, report_path, scorecard_path, peer_export_path=peer_export_path, run_file=run_file)
 
     summary = {
         "run_results": [
